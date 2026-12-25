@@ -7,7 +7,7 @@ const AD_HOSTS = ['doubleclick.net','googlesyndication.com','googleadservices.co
 let win;
 function createWindow() {
   win = new BrowserWindow({
-    width: 1280, height: 820, title: 'Nikari',
+    width: 1280, height: 820, title: 'Nikari', backgroundColor: '#ffffff', show: true,
     icon: path.join(__dirname, 'icon.ico'),
     webPreferences: { nodeIntegration: true, contextIsolation: false, webviewTag: true }
   });
@@ -26,9 +26,18 @@ function createWindow() {
 app.on('web-contents-created', (e, contents) => {
   if (contents.getType() === 'webview') {
     contents.setWindowOpenHandler(({ url }) => {
-      if (win) win.webContents.send('open-tab', url);
+      if (/^https?:/.test(url)) { if (win) win.webContents.send('open-tab', url); }
+      else if (win) dialog.showMessageBox(win, { type:'question', buttons:['打开','留在网页'], defaultId:1, message:'这个链接想跳到其他 App，打开吗？' }).then(r => { if (r.response === 0) shell.openExternal(url); });
       return { action: 'deny' };
     });
+    const blockApp = (e, url) => {
+      if (!/^https?:|^file:|^about:|^data:|^blob:/.test(url)) {
+        e.preventDefault();
+        if (win) dialog.showMessageBox(win, { type:'question', buttons:['打开','留在网页'], defaultId:1, message:'这个链接想跳到其他 App，打开吗？' }).then(r => { if (r.response === 0) shell.openExternal(url); });
+      }
+    };
+    contents.on('will-navigate', blockApp);
+    contents.on('will-redirect', blockApp);
   }
 });
 app.whenReady().then(() => {
