@@ -1,0 +1,77 @@
+name: Build IPA
+
+on:
+  push:
+    branches: [clean-browser, main]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: macos-14
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Mark CI started
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          echo "run ${{ github.run_number }} started $(date -u)" > ci-started.txt
+          git checkout --orphan ci-started-tmp
+          git rm -rf --cached . >/dev/null 2>&1 || true
+          git add -f ci-started.txt
+          git commit -m "CI started ${{ github.run_number }}"
+          git push -f origin HEAD:ci-started
+          git checkout ${{ github.ref_name }}
+
+      - name: Install XcodeGen
+        run: brew install xcodegen
+
+      - name: Generate project
+        run: xcodegen generate
+
+      - name: Build unsigned app
+        run: |
+          set -o pipefail
+          xcodebuild \
+            -project CleanBrowser.xcodeproj \
+            -scheme CleanBrowser \
+            -configuration Release \
+            -sdk iphoneos \
+            -derivedDataPath build \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGNING_REQUIRED=NO \
+            build 2>&1 | tee build.log
+
+      - name: Package IPA
+        run: |
+          APP_PATH=$(find build/Build/Products/Release-iphoneos -maxdepth 1 -name "*.app" | head -1)
+          echo "App: $APP_PATH"
+          test -n "$APP_PATH"
+          mkdir -p Payload
+          cp -R "$APP_PATH" Payload/
+          zip -r CleanBrowser.ipa Payload
+          ls -lh CleanBrowser.ipa
+          shasum -a 256 CleanBrowser.ipa | tee CleanBrowser.ipa.sha256
+
+      - name: Upload artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: CleanBrowser-IPA
+          path: |
+            CleanBrowser.ipa
+            CleanBrowser.ipa.sha256
+
+      - name: Commit IPA to ipa-output branch
+        if: always()
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git checkout --orphan ipa-output-tmp
+          git rm -rf --cached . >/dev/null 2>&1 || true
+          git add -f build.log || true
+          git add -f CleanBrowser.ipa CleanBrowser.ipa.sha256 || true
+          git commit -m "CleanBrowser IPA build ${{ github.run_number }}"
+          git push -f origin HEAD:ipa-output
