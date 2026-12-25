@@ -58,7 +58,7 @@ function newTab(url){
   if(url){home.style.display='none';wv.src=url}else{home.style.display='flex'}
   renderTabs();
 }
-function switchTab(i){active=i;tabs.forEach((t,j)=>t.wv.style.display=j===i?'flex':'none');
+function switchTab(i){active=i;tabs.forEach((t,j)=>{t.wv.style.visibility=j===i?'visible':'hidden';t.wv.style.zIndex=j===i?1:0});
   const u=tabs[i].wv.getURL&&tabs[i].wv.getURL();addr.value=u&&u!=='about:blank'?u:'';
   home.style.display=(!u||u==='about:blank')?'flex':'none';renderTabs()}
 function closeTab(i){tabs[i].wv.remove();tabs.splice(i,1);if(!tabs.length)newTab();else switchTab(Math.max(0,active-1))}
