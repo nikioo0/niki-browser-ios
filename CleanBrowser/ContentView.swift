@@ -1,0 +1,204 @@
+import SwiftUI
+import WebKit
+
+struct WebViewContainer: UIViewRepresentable {
+    let webView: WKWebView
+
+    func makeUIView(context: Context) -> WKWebView { webView }
+    func updateUIView(_ uiView: WKWebView, context: Context) {}
+}
+
+struct ContentView: View {
+    @StateObject private var model = BrowserModel()
+    @State private var editingAddress = false
+    @State private var draftAddress = ""
+    @State private var showBookmarks = false
+    @State private var showMenu = false
+    @State private var showClearedAlert = false
+    @FocusState private var addressFocused: Bool
+
+    var body: some View {
+        VStack(spacing: 0) {
+            addressBar
+            if model.isLoading {
+                ProgressView(value: model.progress)
+                    .progressViewStyle(.linear)
+                    .frame(height: 2)
+            }
+            WebViewContainer(webView: model.webView)
+                .id(model.webViewGeneration)
+            bottomToolbar
+        }
+        .onAppear {
+            if model.currentURL == nil { model.loadHome() }
+        }
+        .sheet(isPresented: $showBookmarks) {
+            BookmarksView(model: model)
+        }
+        .alert("已清除", isPresented: $showClearedAlert) {
+            Button("好", role: .cancel) {}
+        } message: {
+            Text("缓存、Cookie 和网站数据已全部清除。")
+        }
+    }
+
+    // MARK: - 地址栏
+
+    private var addressBar: some View {
+        HStack(spacing: 8) {
+            if model.isIncognito {
+                Image(systemName: "eyeglasses")
+                    .foregroundColor(.purple)
+            } else if model.currentURL?.scheme == "https" {
+                Image(systemName: "lock.fill")
+                    .font(.caption)
+                    .foregroundColor(.secondary)
+            }
+            TextField("输入网址或搜索", text: editingAddress ? $draftAddress : $model.addressText)
+                .textFieldStyle(.plain)
+                .keyboardType(.URL)
+                .autocapitalization(.none)
+                .autocorrectionDisabled(true)
+                .focused($addressFocused)
+                .onTapGesture {
+                    if !editingAddress {
+                        draftAddress = model.addressText
+                        editingAddress = true
+                    }
+                }
+                .onSubmit {
+                    model.load(draftAddress)
+                    editingAddress = false
+                    addressFocused = false
+                }
+            if editingAddress {
+                Button("取消") {
+                    editingAddress = false
+                    addressFocused = false
+                }
+                .font(.subheadline)
+            } else {
+                Button {
+                    if model.isLoading { model.stop() } else { model.reload() }
+                } label: {
+                    Image(systemName: model.isLoading ? "xmark" : "arrow.clockwise")
+                }
+            }
+        }
+        .padding(.horizontal, 12)
+        .padding(.vertical, 9)
+        .background(Color(.secondarySystemBackground))
+        .cornerRadius(10)
+        .padding(.horizontal, 10)
+        .padding(.top, 8)
+        .padding(.bottom, 6)
+    }
+
+    // MARK: - 底部工具栏
+
+    private var bottomToolbar: some View {
+        HStack {
+            toolbarButton("chevron.left", enabled: model.canGoBack) { model.goBack() }
+            Spacer()
+            toolbarButton("chevron.right", enabled: model.canGoForward) { model.goForward() }
+            Spacer()
+            toolbarButton("plus.square.on.square") {
+                model.addBookmark()
+            }
+            Spacer()
+            toolbarButton("book") { showBookmarks = true }
+            Spacer()
+            toolbarButton("ellipsis.circle") { showMenu = true }
+        }
+        .padding(.horizontal, 24)
+        .padding(.vertical, 10)
+        .background(Color(.systemBackground))
+        .overlay(Divider(), alignment: .top)
+        .confirmationDialog("浏览器设置", isPresented: $showMenu, titleVisibility: .visible) {
+            Button(model.isIncognito ? "关闭无痕模式" : "开启无痕模式") {
+                model.isIncognito.toggle()
+            }
+            Button(model.desktopUA ? "切换到手机版网页" : "切换到桌面版网页") {
+                model.desktopUA.toggle()
+            }
+            Button(model.adBlockEnabled ? "关闭广告拦截" : "开启广告拦截") {
+                model.adBlockEnabled.toggle()
+            }
+            Button("清除缓存和 Cookie", role: .destructive) {
+                model.clearAllData { showClearedAlert = true }
+            }
+            Button("复制当前链接") {
+                if let url = model.currentURL {
+                    UIPasteboard.general.string = url.absoluteString
+                }
+            }
+            Button("取消", role: .cancel) {}
+        } message: {
+            Text(menuStatusText)
+        }
+    }
+
+    private var menuStatusText: String {
+        var parts: [String] = []
+        parts.append(model.isIncognito ? "无痕：开" : "无痕：关")
+        parts.append(model.desktopUA ? "桌面版" : "手机版")
+        parts.append(model.adBlockEnabled ? "广告拦截：开" : "广告拦截：关")
+        return parts.joined(separator: " · ")
+    }
+
+    private func toolbarButton(_ systemName: String,
+                               enabled: Bool = true,
+                               action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            Image(systemName: systemName)
+                .font(.title3)
+                .frame(width: 44, height: 36)
+        }
+        .disabled(!enabled)
+        .opacity(enabled ? 1 : 0.3)
+    }
+}
+
+struct BookmarksView: View {
+    @ObservedObject var model: BrowserModel
+    @Environment(\.dismiss) private var dismiss
+
+    var body: some View {
+        NavigationView {
+            List {
+                if model.bookmarks.isEmpty {
+                    Text("还没有书签，点底部 + 号收藏当前页")
+                        .foregroundColor(.secondary)
+                }
+                ForEach(model.bookmarks) { bookmark in
+                    Button {
+                        model.load(bookmark.urlString)
+                        dismiss()
+                    } label: {
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text(bookmark.title)
+                                .foregroundColor(.primary)
+                                .lineLimit(1)
+                            Text(bookmark.urlString)
+                                .font(.caption)
+                                .foregroundColor(.secondary)
+                                .lineLimit(1)
+                        }
+                    }
+                }
+                .onDelete { offsets in
+                    for index in offsets {
+                        model.removeBookmark(model.bookmarks[index])
+                    }
+                }
+            }
+            .navigationTitle("书签")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .confirmationAction) {
+                    Button("完成") { dismiss() }
+                }
+            }
+        }
+    }
+}
