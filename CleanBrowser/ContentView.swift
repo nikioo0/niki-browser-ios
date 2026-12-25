@@ -124,7 +124,7 @@ struct ContentView: View {
                 .frame(width: 44, height: 36)
                 .contentShape(Rectangle())
                 .onTapGesture { model.loadHome() }
-                .onLongPressGesture(minimumDuration: 0.45) { showBookmarks = true }
+                .onLongPressGesture(minimumDuration: 0.45) { showTabs = true }
             Spacer()
             toolbarButton("arrow.down.circle") { model.scanMedia() }
             Spacer()
