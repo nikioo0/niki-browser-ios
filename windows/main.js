@@ -46,7 +46,7 @@ app.on('window-all-closed', () => { if (process.platform !== 'darwin') app.quit(
 ipcMain.handle('download-media', async (e, url, referer) => {
   try {
     const name = decodeURIComponent(url.split('/').pop().split('?')[0]) || 'media';
-    const dest = path.join(app.getPath('downloads'), name.includes('.') ? name : name + '.mp4');
+    const dest = path.join(app.getPath('downloads'), /\.(mp4|mov|webm|jpg|jpeg|png|gif|webp)$/i.test(name) ? name : name + '.mp4');
     const res = await fetch(url, { headers: { 'User-Agent': 'Mozilla/5.0', Referer: referer || '' } });
     if (!res.ok) return '下载失败 ' + res.status;
     fs.writeFileSync(dest, Buffer.from(await res.arrayBuffer()));
