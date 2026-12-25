@@ -21,7 +21,7 @@ webview{position:absolute;inset:0;width:100%;height:100%}
 #menu div{padding:9px 18px;cursor:pointer;border-radius:10px;font-size:14px}
 #menu div:hover{background:#ffe3ee}
 </style></head><body>
-<div id="tabs"><span id="newtab">＋</span></div>
+<div id="tabs"><button id="newtab" title="新标签页">＋</button></div>
 <div id="bar">
 <button id="back">←</button><button id="fwd">→</button><button id="reload">↻</button>
 <button id="homeBtn" title="主页（长按看书签）">⌂</button>
@@ -53,7 +53,7 @@ function newTab(url){
   wv.addEventListener('page-title-updated',e=>{tab.title=e.title;renderTabs()});
   wv.addEventListener('did-navigate',e=>{if(tabs[active]===tab)addr.value=e.url});
   wv.addEventListener('did-navigate-in-page',e=>{if(tabs[active]===tab&&e.isMainFrame)addr.value=e.url});
-  wv.addEventListener('new-window',e=>{e.preventDefault();newTab(e.url)});
+  
   switchTab(tabs.length-1);
   if(url){home.style.display='none';wv.src=url}else{home.style.display='flex'}
   renderTabs();
@@ -97,5 +97,6 @@ document.getElementById('mBookmark').onclick=()=>{const wv=tabs[active].wv;const
 document.getElementById('mBookmarks').onclick=()=>{menu.style.display='none';showBookmarks()};
 document.getElementById('mClear').onclick=async()=>{menu.style.display='none';toast(await ipcRenderer.invoke('clear-data'))};
 document.getElementById('mCopy').onclick=()=>{navigator.clipboard.writeText(tabs[active].wv.getURL());menu.style.display='none';toast('链接已复制')};
+ipcRenderer.on('open-tab',(e,url)=>newTab(url));
 newTab();
 </script></body></html>

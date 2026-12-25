@@ -23,6 +23,14 @@ function createWindow() {
   });
 }
 
+app.on('web-contents-created', (e, contents) => {
+  if (contents.getType() === 'webview') {
+    contents.setWindowOpenHandler(({ url }) => {
+      if (win) win.webContents.send('open-tab', url);
+      return { action: 'deny' };
+    });
+  }
+});
 app.whenReady().then(() => {
   // 广告拦截
   session.defaultSession.webRequest.onBeforeRequest((details, cb) => {
