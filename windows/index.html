@@ -49,9 +49,9 @@ function normalize(q){q=q.trim();if(!q)return null;if(/^https?:\/\//.test(q))ret
 function newTab(url){
   const wv=document.createElement('webview');wv.setAttribute('allowpopups','');
   views.appendChild(wv);
-  const tab={wv,title:'新标签页'};tabs.push(tab);
+  const tab={wv,title:'新标签页',url:url||''};tabs.push(tab);
   wv.addEventListener('page-title-updated',e=>{tab.title=e.title;renderTabs()});
-  wv.addEventListener('did-navigate',e=>{if(tabs[active]===tab)addr.value=e.url});
+  wv.addEventListener('did-navigate',e=>{tab.url=e.url;if(tabs[active]===tab)addr.value=e.url});
   wv.addEventListener('did-navigate-in-page',e=>{if(tabs[active]===tab&&e.isMainFrame)addr.value=e.url});
   
   switchTab(tabs.length-1);
@@ -59,7 +59,7 @@ function newTab(url){
   renderTabs();
 }
 function switchTab(i){active=i;tabs.forEach((t,j)=>{t.wv.style.visibility=j===i?'visible':'hidden';t.wv.style.zIndex=j===i?1:0});
-  const u=tabs[i].wv.getURL&&tabs[i].wv.getURL();addr.value=u&&u!=='about:blank'?u:'';
+  const u=tabs[i].url||safeURL(tabs[i].wv);addr.value=u&&u!=='about:blank'?u:'';
   home.style.display=(!u||u==='about:blank')?'flex':'none';renderTabs()}
 function closeTab(i){tabs[i].wv.remove();tabs.splice(i,1);if(!tabs.length)newTab();else switchTab(Math.max(0,active-1))}
 function renderTabs(){tabsEl.querySelectorAll('.tab').forEach(e=>e.remove());
@@ -67,13 +67,14 @@ function renderTabs(){tabsEl.querySelectorAll('.tab').forEach(e=>e.remove());
     d.innerHTML=t.title.replace(/</g,'&lt;')+'<span class="x">×</span>';
     d.onclick=e=>{if(e.target.className==='x')closeTab(i);else switchTab(i)};
     tabsEl.insertBefore(d,document.getElementById('newtab'))})}
-function go(q){const u=normalize(q);if(!u)return;home.style.display='none';tabs[active].wv.src=u}
+function safeURL(wv){try{return safeURL(wv)||''}catch(e){return ''}}
+function go(q){const u=normalize(q);if(!u)return;home.style.display='none';tabs[active].url=u;tabs[active].wv.src=u}
 document.getElementById('newtab').onclick=()=>newTab();
 addr.onkeydown=e=>{if(e.key==='Enter')go(addr.value)};
 document.getElementById('homeSearch').onkeydown=e=>{if(e.key==='Enter')go(e.target.value)};
-document.getElementById('back').onclick=()=>tabs[active].wv.goBack();
-document.getElementById('fwd').onclick=()=>tabs[active].wv.goForward();
-document.getElementById('reload').onclick=()=>tabs[active].wv.reload();
+document.getElementById('back').onclick=()=>{try{tabs[active].wv.goBack()}catch(e){}};
+document.getElementById('fwd').onclick=()=>{try{tabs[active].wv.goForward()}catch(e){}};
+document.getElementById('reload').onclick=()=>{try{tabs[active].wv.reload()}catch(e){}};
 let pressTimer;
 const hb=document.getElementById('homeBtn');
 hb.onclick=()=>{home.style.display='flex';addr.value=''};
@@ -84,7 +85,7 @@ document.getElementById('dl').onclick=async()=>{
   const list=await wv.executeJavaScript(`(()=>{const out=[];document.querySelectorAll('video').forEach(v=>{const s=v.currentSrc||v.src;if(s&&!s.startsWith('blob:'))out.push(s)});document.querySelectorAll('img').forEach(i=>{if(i.naturalWidth>=200&&i.src&&!i.src.startsWith('data:'))out.push(i.src)});return [...new Set(out)].slice(0,20)})()`);
   if(!list.length)return toast('本页没找到可下载的图片/视频');
   toast('找到 '+list.length+' 个，下载中…');
-  for(const u of list)toast(await ipcRenderer.invoke('download-media',u,wv.getURL()));
+  for(const u of list)toast(await ipcRenderer.invoke('download-media',u,safeURL(wv)));
 };
 const menu=document.getElementById('menu');
 document.getElementById('menuBtn').onclick=()=>menu.style.display=menu.style.display==='block'?'none':'block';
@@ -93,10 +94,10 @@ function showBookmarks(){const bm=bookmarks();if(!bm.length)return toast('还没
   const pick=prompt('书签（输入序号打开）：\n'+bm.map((b,i)=>(i+1)+'. '+b.title).join('\n'));
   const i=parseInt(pick)-1;if(bm[i])go(bm[i].url)}
 document.getElementById('mBookmark').onclick=()=>{const wv=tabs[active].wv;const bm=bookmarks();
-  bm.push({title:tabs[active].title,url:wv.getURL()});localStorage.setItem('bm',JSON.stringify(bm));menu.style.display='none';toast('已收藏')};
+  bm.push({title:tabs[active].title,url:safeURL(wv)});localStorage.setItem('bm',JSON.stringify(bm));menu.style.display='none';toast('已收藏')};
 document.getElementById('mBookmarks').onclick=()=>{menu.style.display='none';showBookmarks()};
 document.getElementById('mClear').onclick=async()=>{menu.style.display='none';toast(await ipcRenderer.invoke('clear-data'))};
-document.getElementById('mCopy').onclick=()=>{navigator.clipboard.writeText(tabs[active].wv.getURL());menu.style.display='none';toast('链接已复制')};
+document.getElementById('mCopy').onclick=()=>{navigator.clipboard.writeText(tabs[active].safeURL(wv));menu.style.display='none';toast('链接已复制')};
 ipcRenderer.on('open-tab',(e,url)=>newTab(url));
 newTab();
 </script></body></html>
