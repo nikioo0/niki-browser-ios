@@ -408,7 +408,7 @@ extension BrowserModel: WKScriptMessageHandler {
     <h1>Nikari</h1>
     <form action="https://cn.bing.com/search" method="get">
     <input name="q" placeholder="搜索或输入网址" autocapitalize="none"></form>
-    <p>无广告 · 跳 App 先询问 · 底栏按钮下载图片视频</p>
+    <p></p>
     </body></html>
     """
 
