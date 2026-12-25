@@ -82,7 +82,7 @@ hb.onmousedown=()=>pressTimer=setTimeout(showBookmarks,500);
 hb.onmouseup=()=>clearTimeout(pressTimer);
 document.getElementById('dl').onclick=async()=>{
   const wv=tabs[active].wv;
-  const list=await wv.executeJavaScript(`(()=>{const out=[];document.querySelectorAll('video').forEach(v=>{const s=v.currentSrc||v.src;if(s&&!s.startsWith('blob:'))out.push(s)});if(out.length)return [...new Set(out)].slice(0,5);document.querySelectorAll('img').forEach(i=>{if(i.naturalWidth>=200&&i.src&&!i.src.startsWith('data:'))out.push(i.src)});return [...new Set(out)].slice(0,20)})()`);
+  const list=await wv.executeJavaScript(`(()=>{const out=[];document.querySelectorAll('video').forEach(v=>{const s=v.currentSrc||v.src;if(s&&!s.startsWith('blob:'))out.push(s)});if(out.length)return [...new Set(out)].slice(0,5);performance.getEntriesByType('resource').forEach(r=>{if(/\.mp4|video|playwm|aweme/i.test(r.name)&&!/\.jpg|\.png|\.webp/i.test(r.name))out.push(r.name)});if(out.length)return [...new Set(out)].slice(0,5);document.querySelectorAll('img').forEach(i=>{if(i.naturalWidth>=200&&i.src&&!i.src.startsWith('data:'))out.push(i.src)});return [...new Set(out)].slice(0,20)})()`);
   if(!list.length)return toast('本页没找到可下载的图片/视频');
   toast('找到 '+list.length+' 个，下载中…');
   for(const u of list)toast(await ipcRenderer.invoke('download-media',u,safeURL(wv)));
