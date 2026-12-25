@@ -97,8 +97,10 @@ final class BrowserModel: NSObject, ObservableObject {
     /// WebView 实例版本号，切换无痕模式时重建
     @Published var webViewGeneration = 0
     @Published var downloadStatus: String?
-
-    private(set) var webView: WKWebView!
+    @Published var pendingAppURL: URL?
+    @Published var tabs: [WKWebView] = []
+    @Published var activeTabIndex = 0
+    var webView: WKWebView { tabs[min(activeTabIndex, max(tabs.count-1,0))] }
     private var ruleList: WKContentRuleList?
     private var progressObservation: NSKeyValueObservation?
     private var urlObservation: NSKeyValueObservation?
@@ -110,7 +112,7 @@ final class BrowserModel: NSObject, ObservableObject {
     override init() {
         super.init()
         loadBookmarks()
-        webView = makeWebView()
+        tabs = [makeWebView()]
         compileRuleList()
     }
 
@@ -136,13 +138,13 @@ final class BrowserModel: NSObject, ObservableObject {
     private func observe(_ wv: WKWebView) {
         progressObservation = wv.observe(\.estimatedProgress) { [weak self] view, _ in
             DispatchQueue.main.async {
-                self?.progress = view.estimatedProgress
+                guard view === self?.webView else { return }; self?.progress = view.estimatedProgress
                 self?.isLoading = view.isLoading
             }
         }
         urlObservation = wv.observe(\.url) { [weak self] view, _ in
             DispatchQueue.main.async {
-                guard let self else { return }
+                guard let self, view === self.webView else { return }
                 self.currentURL = view.url
                 if let url = view.url {
                     self.addressText = url.absoluteString
@@ -153,23 +155,35 @@ final class BrowserModel: NSObject, ObservableObject {
         }
         titleObservation = wv.observe(\.title) { [weak self] view, _ in
             DispatchQueue.main.async {
-                self?.pageTitle = view.title ?? ""
+                guard view === self?.webView else { return }; self?.pageTitle = view.title ?? ""
             }
         }
     }
 
     private func rebuildWebView() {
-        let lastURL = webView.url
-        webView.stopLoading()
-        webView = makeWebView()
+        let urls = tabs.map { $0.url }
+        tabs.forEach { $0.stopLoading() }
+        tabs = urls.map { url in let wv = makeWebView(); if let url { wv.load(URLRequest(url: url)) }; return wv }
         webViewGeneration += 1
-        if let lastURL {
-            webView.load(URLRequest(url: lastURL))
-        }
     }
+    func newTab() {
+        tabs.append(makeWebView()); activeTabIndex = tabs.count - 1; webViewGeneration += 1; loadHome(); syncState()
+    }
+    func switchTab(_ i: Int) { guard tabs.indices.contains(i) else { return }; activeTabIndex = i; webViewGeneration += 1; syncState() }
+    func closeTab(_ i: Int) {
+        guard tabs.count > 1, tabs.indices.contains(i) else { return }
+        tabs[i].stopLoading(); tabs.remove(at: i)
+        if activeTabIndex >= tabs.count { activeTabIndex = tabs.count - 1 }
+        webViewGeneration += 1; syncState()
+    }
+    func syncState() {
+        currentURL = webView.url; addressText = webView.url?.absoluteString ?? ""
+        pageTitle = webView.title ?? ""; canGoBack = webView.canGoBack; canGoForward = webView.canGoForward
+    }
+    func scanMedia() { webView.evaluateJavaScript("window.__cbScan && window.__cbScan()") }
 
     private func applyUserAgent() {
-        webView.customUserAgent = desktopUA ? Self.desktopUAString : Self.mobileUA
+        tabs.forEach { $0.customUserAgent = desktopUA ? Self.desktopUAString : Self.mobileUA }
         webView.reload()
     }
 
@@ -186,10 +200,10 @@ final class BrowserModel: NSObject, ObservableObject {
     }
 
     private func applyAdBlock() {
-        let controller = webView.configuration.userContentController
-        controller.removeAllContentRuleLists()
-        if adBlockEnabled, let ruleList {
-            controller.add(ruleList)
+        for tab in tabs {
+            let controller = tab.configuration.userContentController
+            controller.removeAllContentRuleLists()
+            if adBlockEnabled, let ruleList { controller.add(ruleList) }
         }
     }
 
@@ -271,13 +285,17 @@ extension BrowserModel: WKNavigationDelegate {
                  decisionHandler: @escaping (WKNavigationActionPolicy) -> Void) {
         guard let url = navigationAction.request.url else { decisionHandler(.allow); return }
         let scheme = (url.scheme ?? "").lowercased()
-        // 拦截跳 App：非 http(s) 协议、App Store 链接一律不跳
+        // 跳 App 先询问：非 http(s) 协议、App Store 链接不自动跳，弹窗等用户确认
         if !["http", "https", "about", "data", "blob"].contains(scheme) {
-            decisionHandler(.cancel); return
+            decisionHandler(.cancel)
+            DispatchQueue.main.async { self.pendingAppURL = url }
+            return
         }
         if let host = url.host?.lowercased(),
            ["apps.apple.com", "itunes.apple.com", "appsto.re"].contains(host) {
-            decisionHandler(.cancel); return
+            decisionHandler(.cancel)
+            DispatchQueue.main.async { self.pendingAppURL = url }
+            return
         }
         if adBlockEnabled, AdBlock.isBlocked(url) {
             decisionHandler(.cancel); return
@@ -334,7 +352,7 @@ extension BrowserModel: WKScriptMessageHandler {
         req.setValue(Self.mobileUA, forHTTPHeaderField: "User-Agent")
         if let referer { req.setValue(referer, forHTTPHeaderField: "Referer") }
         URLSession.shared.downloadTask(with: req) { [weak self] tmp, resp, err in
-            guard let self else { return }
+            guard let self, view === self.webView else { return }
             guard let tmp, err == nil else {
                 DispatchQueue.main.async { self.downloadStatus = "下载失败，链接可能已失效" }
                 return
@@ -372,10 +390,11 @@ extension BrowserModel: WKScriptMessageHandler {
     h1{font-size:28px;font-weight:600}form{margin:24px 20px}
     input{width:100%;box-sizing:border-box;padding:14px 18px;font-size:17px;border:1px solid #ddd;border-radius:24px;outline:none}
     p{color:#999;font-size:13px}</style></head><body>
+    <svg width="150" height="110" viewBox="0 0 300 220"><polygon points="20,150 150,40 175,62 255,35 140,165" fill="#ff4f8b"/><polygon points="95,185 205,95 285,140 255,175 285,205 190,180" fill="#ff4f8b"/></svg>
     <h1>Nikari</h1>
     <form action="https://cn.bing.com/search" method="get">
     <input name="q" placeholder="搜索或输入网址" autocapitalize="none"></form>
-    <p>无广告 · 不跳 App · 右下角按钮下载图片视频</p>
+    <p>无广告 · 跳 App 先询问 · 底栏按钮下载图片视频</p>
     </body></html>
     """
 
@@ -386,18 +405,14 @@ extension BrowserModel: WKScriptMessageHandler {
       function clean(){
         document.querySelectorAll('a,div,section').forEach(function(el){
           var t=(el.innerText||'').trim();
-          if(t.length<40 && /Download on the App Store|在 App Store 下载|打开App|App内打开|立即打开/.test(t)){
+          if(t.length<40 && /Download on the App Store|在 App Store 下载/.test(t)){
             var a=el.closest('a')||el; a.style.display='none';
           }
         });
       }
-      clean(); setInterval(clean,2000);
-      // 媒体下载按钮
-      if(document.getElementById('cb-dl-btn'))return;
-      var btn=document.createElement('div'); btn.id='cb-dl-btn'; btn.textContent='⬇';
-      btn.style.cssText='position:fixed;right:14px;bottom:90px;z-index:2147483647;width:46px;height:46px;border-radius:23px;background:rgba(0,122,255,.92);color:#fff;font-size:22px;line-height:46px;text-align:center;box-shadow:0 2px 10px rgba(0,0,0,.3)';
-      document.body.appendChild(btn);
-      btn.onclick=function(){
+      // 只去 App Store 横幅，不藏站内打开按钮，点了由原生层弹窗询问
+      // 媒体下载：由底栏按钮触发
+      window.__cbScan=function(){
         var items=[],seen={};
         document.querySelectorAll('video').forEach(function(v){
           var u=v.currentSrc||v.src; if(!u){var s=v.querySelector('source'); if(s)u=s.src;}

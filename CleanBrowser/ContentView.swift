@@ -13,6 +13,7 @@ struct ContentView: View {
     @State private var editingAddress = false
     @State private var draftAddress = ""
     @State private var showBookmarks = false
+    @State private var showTabs = false
     @State private var showMenu = false
     @State private var showClearedAlert = false
     @FocusState private var addressFocused: Bool
@@ -44,6 +45,13 @@ struct ContentView: View {
         .sheet(isPresented: $showBookmarks) {
             BookmarksView(model: model)
         }
+        .sheet(isPresented: $showTabs) {
+            TabsView(model: model)
+        }
+        .alert("打开 App？", isPresented: Binding(get: { model.pendingAppURL != nil }, set: { if !$0 { model.pendingAppURL = nil } })) {
+            Button("打开") { if let u = model.pendingAppURL { UIApplication.shared.open(u) }; model.pendingAppURL = nil }
+            Button("留在网页", role: .cancel) { model.pendingAppURL = nil }
+        } message: { Text("这个链接想跳到 App，留在网页可以继续正常用。") }
         .alert("已清除", isPresented: $showClearedAlert) {
             Button("好", role: .cancel) {}
         } message: {
@@ -111,11 +119,9 @@ struct ContentView: View {
             Spacer()
             toolbarButton("chevron.right", enabled: model.canGoForward) { model.goForward() }
             Spacer()
-            toolbarButton("plus.square.on.square") {
-                model.addBookmark()
-            }
+            toolbarButton("square.on.square") { showTabs = true }
             Spacer()
-            toolbarButton("book") { showBookmarks = true }
+            toolbarButton("arrow.down.circle") { model.scanMedia() }
             Spacer()
             toolbarButton("ellipsis.circle") { showMenu = true }
         }
@@ -124,6 +130,8 @@ struct ContentView: View {
         .background(Color(.systemBackground))
         .overlay(Divider(), alignment: .top)
         .confirmationDialog("浏览器设置", isPresented: $showMenu, titleVisibility: .visible) {
+            Button("书签") { showBookmarks = true }
+            Button("收藏当前页") { model.addBookmark() }
             Button(model.isIncognito ? "关闭无痕模式" : "开启无痕模式") {
                 model.isIncognito.toggle()
             }
@@ -176,7 +184,7 @@ struct BookmarksView: View {
         NavigationView {
             List {
                 if model.bookmarks.isEmpty {
-                    Text("还没有书签，点底部 + 号收藏当前页")
+                    Text("还没有书签，在菜单里收藏当前页")
                         .foregroundColor(.secondary)
                 }
                 ForEach(model.bookmarks) { bookmark in
@@ -207,6 +215,39 @@ struct BookmarksView: View {
                 ToolbarItem(placement: .confirmationAction) {
                     Button("完成") { dismiss() }
                 }
+            }
+        }
+    }
+}
+
+
+struct TabsView: View {
+    @ObservedObject var model: BrowserModel
+    @Environment(\.dismiss) private var dismiss
+    var body: some View {
+        NavigationView {
+            List {
+                ForEach(Array(model.tabs.enumerated()), id: \.offset) { i, tab in
+                    Button { model.switchTab(i); dismiss() } label: {
+                        HStack {
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text(tab.title?.isEmpty == false ? tab.title! : "新页面").foregroundColor(.primary).lineLimit(1)
+                                Text(tab.url?.absoluteString ?? "").font(.caption).foregroundColor(.secondary).lineLimit(1)
+                            }
+                            Spacer()
+                            if i == model.activeTabIndex { Image(systemName: "checkmark").foregroundColor(.accentColor) }
+                        }
+                    }
+                }
+                .onDelete { offsets in offsets.forEach { model.closeTab($0) } }
+            }
+            .navigationTitle("页面（\(model.tabs.count)）")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .navigationBarLeading) {
+                    Button { model.newTab(); dismiss() } label: { Image(systemName: "plus") }
+                }
+                ToolbarItem(placement: .confirmationAction) { Button("完成") { dismiss() } }
             }
         }
     }
