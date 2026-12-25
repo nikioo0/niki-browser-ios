@@ -1,6 +1,8 @@
 import Foundation
 import WebKit
 import Combine
+import Photos
+import UIKit
 
 /// 广告 / 追踪域名黑名单（导航层拦截 + 内容规则双保险）
 enum AdBlock {
@@ -94,6 +96,7 @@ final class BrowserModel: NSObject, ObservableObject {
     }
     /// WebView 实例版本号，切换无痕模式时重建
     @Published var webViewGeneration = 0
+    @Published var downloadStatus: String?
 
     private(set) var webView: WKWebView!
     private var ruleList: WKContentRuleList?
@@ -113,6 +116,8 @@ final class BrowserModel: NSObject, ObservableObject {
 
     private func makeWebView() -> WKWebView {
         let config = WKWebViewConfiguration()
+        config.userContentController.add(self, name: "mediaDL")
+        config.userContentController.addUserScript(WKUserScript(source: Self.injectedJS, injectionTime: .atDocumentEnd, forMainFrameOnly: true))
         config.websiteDataStore = isIncognito ? .nonPersistent() : .default()
         config.allowsInlineMediaPlayback = true
         config.defaultWebpagePreferences.allowsContentJavaScript = true
@@ -204,13 +209,13 @@ final class BrowserModel: NSObject, ObservableObject {
             url = withScheme
         } else {
             let query = trimmed.addingPercentEncoding(withAllowedCharacters: .urlQueryAllowed) ?? trimmed
-            url = URL(string: "https://duckduckgo.com/?q=\(query)")!
+            url = URL(string: "https://cn.bing.com/search?q=\(query)")!
         }
         webView.load(URLRequest(url: url))
     }
 
     func loadHome() {
-        load("https://duckduckgo.com")
+        webView.loadHTMLString(Self.homeHTML, baseURL: URL(string: "https://cn.bing.com"))
     }
 
     func goBack() { webView.goBack() }
@@ -264,9 +269,18 @@ extension BrowserModel: WKNavigationDelegate {
     func webView(_ webView: WKWebView,
                  decidePolicyFor navigationAction: WKNavigationAction,
                  decisionHandler: @escaping (WKNavigationActionPolicy) -> Void) {
-        if adBlockEnabled, let url = navigationAction.request.url, AdBlock.isBlocked(url) {
-            decisionHandler(.cancel)
-            return
+        guard let url = navigationAction.request.url else { decisionHandler(.allow); return }
+        let scheme = (url.scheme ?? "").lowercased()
+        // 拦截跳 App：非 http(s) 协议、App Store 链接一律不跳
+        if !["http", "https", "about", "data", "blob"].contains(scheme) {
+            decisionHandler(.cancel); return
+        }
+        if let host = url.host?.lowercased(),
+           ["apps.apple.com", "itunes.apple.com", "appsto.re"].contains(host) {
+            decisionHandler(.cancel); return
+        }
+        if adBlockEnabled, AdBlock.isBlocked(url) {
+            decisionHandler(.cancel); return
         }
         decisionHandler(.allow)
     }
@@ -301,4 +315,116 @@ extension BrowserModel: WKUIDelegate {
         }
         return nil
     }
+}
+
+
+// MARK: - 媒体下载 + 页面注入
+extension BrowserModel: WKScriptMessageHandler {
+    func userContentController(_ controller: WKUserContentController, didReceive message: WKScriptMessage) {
+        guard message.name == "mediaDL",
+              let body = message.body as? [String: Any],
+              let urlString = body["url"] as? String,
+              let url = URL(string: urlString) else { return }
+        downloadMedia(url: url, referer: webView.url?.absoluteString)
+    }
+
+    func downloadMedia(url: URL, referer: String?) {
+        downloadStatus = "正在下载…"
+        var req = URLRequest(url: url)
+        req.setValue(Self.mobileUA, forHTTPHeaderField: "User-Agent")
+        if let referer { req.setValue(referer, forHTTPHeaderField: "Referer") }
+        URLSession.shared.downloadTask(with: req) { [weak self] tmp, resp, err in
+            guard let self else { return }
+            guard let tmp, err == nil else {
+                DispatchQueue.main.async { self.downloadStatus = "下载失败，链接可能已失效" }
+                return
+            }
+            let ext = url.pathExtension.lowercased()
+            let mime = resp?.mimeType ?? ""
+            let isVideo = ["mp4","mov","m4v","webm"].contains(ext) || mime.hasPrefix("video")
+            let dest = FileManager.default.temporaryDirectory
+                .appendingPathComponent(UUID().uuidString + "." + (ext.isEmpty ? (isVideo ? "mp4" : "jpg") : ext))
+            try? FileManager.default.moveItem(at: tmp, to: dest)
+            PHPhotoLibrary.requestAuthorization(for: .addOnly) { status in
+                guard status == .authorized || status == .limited else {
+                    DispatchQueue.main.async { self.downloadStatus = "没给相册权限，文件在临时目录" }
+                    return
+                }
+                PHPhotoLibrary.shared().performChanges({
+                    if isVideo {
+                        PHAssetChangeRequest.creationRequestForAssetFromVideo(atFileURL: dest)
+                    } else {
+                        PHAssetChangeRequest.creationRequestForAssetFromImage(atFileURL: dest)
+                    }
+                }) { ok, _ in
+                    DispatchQueue.main.async {
+                        self.downloadStatus = ok ? "已保存到相册" : "保存失败，格式可能不支持"
+                    }
+                }
+            }
+        }.resume()
+    }
+
+    static let homeHTML = """
+    <!doctype html><html><head><meta charset="utf-8">
+    <meta name="viewport" content="width=device-width,initial-scale=1">
+    <style>body{font-family:-apple-system;background:#fff;color:#111;text-align:center;padding-top:22vh}
+    h1{font-size:28px;font-weight:600}form{margin:24px 20px}
+    input{width:100%;box-sizing:border-box;padding:14px 18px;font-size:17px;border:1px solid #ddd;border-radius:24px;outline:none}
+    p{color:#999;font-size:13px}</style></head><body>
+    <h1>纯净浏览器</h1>
+    <form action="https://cn.bing.com/search" method="get">
+    <input name="q" placeholder="搜索或输入网址" autocapitalize="none"></form>
+    <p>无广告 · 不跳 App · 右下角按钮下载图片视频</p>
+    </body></html>
+    """
+
+    static let injectedJS = #"""
+    (function(){
+      // 去掉 App 推广横幅
+      var m=document.querySelector('meta[name="apple-itunes-app"]'); if(m)m.remove();
+      function clean(){
+        document.querySelectorAll('a,div,section').forEach(function(el){
+          var t=(el.innerText||'').trim();
+          if(t.length<40 && /Download on the App Store|在 App Store 下载|打开App|App内打开|立即打开/.test(t)){
+            var a=el.closest('a')||el; a.style.display='none';
+          }
+        });
+      }
+      clean(); setInterval(clean,2000);
+      // 媒体下载按钮
+      if(document.getElementById('cb-dl-btn'))return;
+      var btn=document.createElement('div'); btn.id='cb-dl-btn'; btn.textContent='⬇';
+      btn.style.cssText='position:fixed;right:14px;bottom:90px;z-index:2147483647;width:46px;height:46px;border-radius:23px;background:rgba(0,122,255,.92);color:#fff;font-size:22px;line-height:46px;text-align:center;box-shadow:0 2px 10px rgba(0,0,0,.3)';
+      document.body.appendChild(btn);
+      btn.onclick=function(){
+        var items=[],seen={};
+        document.querySelectorAll('video').forEach(function(v){
+          var u=v.currentSrc||v.src; if(!u){var s=v.querySelector('source'); if(s)u=s.src;}
+          if(u&&u.indexOf('blob:')!==0&&!seen[u]){seen[u]=1;items.push({url:u,type:'video',thumb:v.poster||''});}
+        });
+        document.querySelectorAll('img').forEach(function(im){
+          var u=im.currentSrc||im.src;
+          if(u&&u.indexOf('data:')!==0&&im.naturalWidth>=200&&!seen[u]){seen[u]=1;items.push({url:u,type:'image',thumb:u});}
+        });
+        var old=document.getElementById('cb-dl-panel'); if(old)old.remove();
+        var panel=document.createElement('div'); panel.id='cb-dl-panel';
+        panel.style.cssText='position:fixed;inset:auto 0 0 0;max-height:65vh;overflow:auto;z-index:2147483647;background:#fff;border-radius:16px 16px 0 0;box-shadow:0 -4px 24px rgba(0,0,0,.25);padding:14px;font-family:-apple-system';
+        var html='<div style="display:flex;justify-content:space-between;align-items:center"><b>本页媒体（'+items.length+'）</b><span id="cb-dl-close" style="font-size:20px;padding:4px 10px">✕</span></div>';
+        if(!items.length)html+='<p style="color:#888">没扫到可下载的图片/视频。流媒体（直播/加密分片）下不了。</p>';
+        items.forEach(function(it,i){
+          html+='<div style="display:flex;gap:10px;align-items:center;padding:8px 0;border-bottom:1px solid #eee">'
+            +(it.thumb?'<img src="'+it.thumb+'" style="width:64px;height:48px;object-fit:cover;border-radius:8px">':'<div style="width:64px;height:48px;background:#eee;border-radius:8px;text-align:center;line-height:48px">🎬</div>')
+            +'<div style="flex:1;font-size:12px;color:#555;word-break:break-all">'+(it.type==='video'?'视频':'图片')+' '+it.url.slice(0,80)+'</div>'
+            +'<button data-i="'+i+'" class="cb-dl-one" style="background:#007aff;color:#fff;border:0;border-radius:16px;padding:8px 14px;font-size:14px">下载</button></div>';
+        });
+        panel.innerHTML=html; document.body.appendChild(panel);
+        document.getElementById('cb-dl-close').onclick=function(){panel.remove();};
+        panel.querySelectorAll('.cb-dl-one').forEach(function(b){
+          b.onclick=function(){var it=items[+b.dataset.i]; b.textContent='下载中';
+            window.webkit.messageHandlers.mediaDL.postMessage({url:it.url,type:it.type});};
+        });
+      };
+    })();
+    """#
 }

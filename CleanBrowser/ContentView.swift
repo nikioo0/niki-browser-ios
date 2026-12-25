@@ -29,6 +29,15 @@ struct ContentView: View {
                 .id(model.webViewGeneration)
             bottomToolbar
         }
+        .overlay(alignment: .bottom) {
+            if let status = model.downloadStatus {
+                Text(status)
+                    .font(.subheadline).padding(.horizontal,16).padding(.vertical,10)
+                    .background(.black.opacity(0.8)).foregroundColor(.white).cornerRadius(20)
+                    .padding(.bottom,70)
+                    .onAppear { DispatchQueue.main.asyncAfter(deadline:.now()+2.5){ model.downloadStatus=nil } }
+            }
+        }
         .onAppear {
             if model.currentURL == nil { model.loadHome() }
         }
