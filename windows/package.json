@@ -1,1 +1,33 @@
-{"name":"nikari","version":"1.0.0","description":"Nikari clean browser","main":"main.js","scripts":{"start":"electron .","dist":"electron-builder --win portable"},"devDependencies":{"electron":"^33.0.0","electron-builder":"^25.0.0"},"build":{"appId":"com.xiaoyu.nikari","productName":"Nikari","win":{"target":"portable","icon":"icon.ico"},"files":["main.js","index.html","icon.ico"]}}
+{
+ "name": "nikari",
+ "version": "1.0.0",
+ "description": "Nikari clean browser",
+ "main": "main.js",
+ "scripts": {
+  "start": "electron .",
+  "dist": "electron-builder --win nsis"
+ },
+ "devDependencies": {
+  "electron": "^33.0.0",
+  "electron-builder": "^25.0.0"
+ },
+ "build": {
+  "appId": "com.xiaoyu.nikari",
+  "productName": "Nikari",
+  "win": {
+   "target": "nsis",
+   "icon": "icon.ico"
+  },
+  "files": [
+   "main.js",
+   "index.html",
+   "icon.ico"
+  ],
+  "nsis": {
+   "oneClick": true,
+   "perMachine": false,
+   "createDesktopShortcut": true,
+   "shortcutName": "Nikari"
+  }
+ }
+}
