@@ -404,7 +404,7 @@ extension BrowserModel: WKScriptMessageHandler {
     h1{font-size:28px;font-weight:600}form{margin:24px 20px}
     input{width:100%;box-sizing:border-box;padding:14px 18px;font-size:17px;border:1px solid #ddd;border-radius:24px;outline:none}
     p{color:#999;font-size:13px}</style></head><body>
-    <svg width="150" height="110" viewBox="0 0 300 220"><polygon points="20,150 150,40 175,62 255,35 140,165" fill="#ff4f8b"/><polygon points="95,185 205,95 285,140 255,175 285,205 190,180" fill="#ff4f8b"/></svg>
+    <svg width="150" height="150" viewBox="0 0 1000 1000"><polygon points="175,505 500,265 555,320 700,285 350,635" fill="#ff4f8b"/><polygon points="370,655 825,380 780,505 825,635 700,565 500,745" fill="#ff4f8b"/></svg>
     <h1>Nikari</h1>
     <form action="https://cn.bing.com/search" method="get">
     <input name="q" placeholder="搜索或输入网址" autocapitalize="none"></form>
