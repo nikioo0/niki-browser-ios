@@ -352,7 +352,7 @@ extension BrowserModel: WKScriptMessageHandler {
         req.setValue(Self.mobileUA, forHTTPHeaderField: "User-Agent")
         if let referer { req.setValue(referer, forHTTPHeaderField: "Referer") }
         URLSession.shared.downloadTask(with: req) { [weak self] tmp, resp, err in
-            guard let self, view === self.webView else { return }
+            guard let self else { return }
             guard let tmp, err == nil else {
                 DispatchQueue.main.async { self.downloadStatus = "下载失败，链接可能已失效" }
                 return
