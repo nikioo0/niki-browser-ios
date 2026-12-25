@@ -98,6 +98,7 @@ final class BrowserModel: NSObject, ObservableObject {
     @Published var webViewGeneration = 0
     @Published var downloadStatus: String?
     @Published var pendingAppURL: URL?
+    private var manualLoadURL: URL?
     @Published var tabs: [WKWebView] = []
     @Published var activeTabIndex = 0
     var webView: WKWebView { tabs[min(activeTabIndex, max(tabs.count-1,0))] }
@@ -300,6 +301,19 @@ extension BrowserModel: WKNavigationDelegate {
         if adBlockEnabled, AdBlock.isBlocked(url) {
             decisionHandler(.cancel); return
         }
+        // 防通用链接自动跳 App：抖音/油管等域名、以及用户点开的链接，
+        // 取消系统导航后由我们手动加载同一请求，系统就不会把链接交给 App。
+        let host = (url.host ?? "").lowercased()
+        let appDomains = ["douyin.com","youtube.com","youtu.be","muse.ai","instagram.com","x.com","twitter.com","bilibili.com","xiaohongshu.com","taobao.com","tmall.com","jd.com","weibo.com","zhihu.com","facebook.com","tiktok.com"]
+        let isAppDomain = appDomains.contains { host == $0 || host.hasSuffix("." + $0) }
+        if (isAppDomain || navigationAction.navigationType == .linkActivated),
+           manualLoadURL != url {
+            decisionHandler(.cancel)
+            manualLoadURL = url
+            webView.load(navigationAction.request)
+            return
+        }
+        manualLoadURL = nil
         decisionHandler(.allow)
     }
 

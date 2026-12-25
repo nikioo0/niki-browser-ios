@@ -104,8 +104,7 @@ struct ContentView: View {
         }
         .padding(.horizontal, 12)
         .padding(.vertical, 9)
-        .background(Color(.secondarySystemBackground))
-        .cornerRadius(10)
+        .liquidGlass(cornerRadius: 18)
         .padding(.horizontal, 10)
         .padding(.top, 8)
         .padding(.bottom, 6)
@@ -119,17 +118,25 @@ struct ContentView: View {
             Spacer()
             toolbarButton("chevron.right", enabled: model.canGoForward) { model.goForward() }
             Spacer()
-            toolbarButton("square.on.square") { showTabs = true }
+            Image(systemName: "house")
+                .font(.title3)
+                .foregroundColor(.accentColor)
+                .frame(width: 44, height: 36)
+                .contentShape(Rectangle())
+                .onTapGesture { model.loadHome() }
+                .onLongPressGesture(minimumDuration: 0.45) { showBookmarks = true }
             Spacer()
             toolbarButton("arrow.down.circle") { model.scanMedia() }
             Spacer()
             toolbarButton("ellipsis.circle") { showMenu = true }
         }
-        .padding(.horizontal, 24)
-        .padding(.vertical, 10)
-        .background(Color(.systemBackground))
-        .overlay(Divider(), alignment: .top)
+        .padding(.horizontal, 18)
+        .padding(.vertical, 8)
+        .liquidGlass(cornerRadius: 28)
+        .padding(.horizontal, 14)
+        .padding(.bottom, 6)
         .confirmationDialog("浏览器设置", isPresented: $showMenu, titleVisibility: .visible) {
+            Button("标签页") { showTabs = true }
             Button("书签") { showBookmarks = true }
             Button("收藏当前页") { model.addBookmark() }
             Button(model.isIncognito ? "关闭无痕模式" : "开启无痕模式") {
@@ -249,6 +256,18 @@ struct TabsView: View {
                 }
                 ToolbarItem(placement: .confirmationAction) { Button("完成") { dismiss() } }
             }
+        }
+    }
+}
+
+extension View {
+    /// 液态玻璃：iOS 26 用系统 glassEffect，旧系统用毛玻璃兜底
+    @ViewBuilder func liquidGlass(cornerRadius: CGFloat = 24) -> some View {
+        if #available(iOS 26.0, *) {
+            self.glassEffect(.regular, in: .rect(cornerRadius: cornerRadius))
+        } else {
+            self.background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: cornerRadius))
+                .overlay(RoundedRectangle(cornerRadius: cornerRadius).stroke(.white.opacity(0.35), lineWidth: 0.5))
         }
     }
 }
