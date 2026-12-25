@@ -372,7 +372,7 @@ extension BrowserModel: WKScriptMessageHandler {
     h1{font-size:28px;font-weight:600}form{margin:24px 20px}
     input{width:100%;box-sizing:border-box;padding:14px 18px;font-size:17px;border:1px solid #ddd;border-radius:24px;outline:none}
     p{color:#999;font-size:13px}</style></head><body>
-    <h1>纯净浏览器</h1>
+    <h1>Nikari</h1>
     <form action="https://cn.bing.com/search" method="get">
     <input name="q" placeholder="搜索或输入网址" autocapitalize="none"></form>
     <p>无广告 · 不跳 App · 右下角按钮下载图片视频</p>
