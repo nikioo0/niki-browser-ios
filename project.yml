@@ -1,20 +1,20 @@
-name: CleanBrowser
+name: ChatGPTShell
 options:
   bundleIdPrefix: com.xiaoyu
   deploymentTarget:
     iOS: "16.0"
 targets:
-  CleanBrowser:
+  ChatGPTShell:
     type: application
     platform: iOS
     deploymentTarget: "16.0"
     sources:
-      - path: CleanBrowser
+      - path: ChatGPTShell
     settings:
       base:
-        PRODUCT_BUNDLE_IDENTIFIER: com.xiaoyu.cleanbrowser
-        PRODUCT_NAME: CleanBrowser
-        MARKETING_VERSION: "1.4"
+        PRODUCT_BUNDLE_IDENTIFIER: com.xiaoyu.chatgptshell
+        PRODUCT_NAME: ChatGPTShell
+        MARKETING_VERSION: "1.0"
         CURRENT_PROJECT_VERSION: "1"
         TARGETED_DEVICE_FAMILY: "1,2"
         SWIFT_VERSION: "5.0"
@@ -22,17 +22,12 @@ targets:
         CODE_SIGNING_ALLOWED: "NO"
         CODE_SIGNING_REQUIRED: "NO"
     info:
-      path: CleanBrowser/Info.plist
+      path: ChatGPTShell/Info.plist
       properties:
-        CFBundleDisplayName: Nikari
-        CFBundleName: CleanBrowser
+        CFBundleDisplayName: ChatGPT
+        CFBundleName: ChatGPTShell
         UILaunchStoryboardName: ""
         UIApplicationSceneManifest:
           UIApplicationSupportsMultipleScenes: false
         UISupportedInterfaceOrientations:
           - UIInterfaceOrientationPortrait
-          - UIInterfaceOrientationLandscapeLeft
-          - UIInterfaceOrientationLandscapeRight
-        NSPhotoLibraryAddUsageDescription: 保存下载的图片和视频到相册
-        NSAppTransportSecurity:
-          NSAllowsArbitraryLoads: true

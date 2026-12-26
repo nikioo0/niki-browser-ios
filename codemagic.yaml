@@ -13,7 +13,7 @@ workflows:
       - name: Build unsigned app
         script: |
           set -o pipefail
-          xcodebuild -project CleanBrowser.xcodeproj -scheme CleanBrowser -configuration Release -sdk iphoneos -derivedDataPath build CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO build 2>&1 | tee build.log
+          xcodebuild -project ChatGPTShell.xcodeproj -scheme ChatGPTShell -configuration Release -sdk iphoneos -derivedDataPath build CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO build 2>&1 | tee build.log
       - name: Package IPA
         script: |
           APP_PATH=$(find build/Build/Products/Release-iphoneos -maxdepth 1 -name "*.app" | head -1)
@@ -21,10 +21,10 @@ workflows:
           test -n "$APP_PATH"
           mkdir -p Payload
           cp -R "$APP_PATH" Payload/
-          zip -r CleanBrowser.ipa Payload
-          ls -lh CleanBrowser.ipa
-          shasum -a 256 CleanBrowser.ipa | tee CleanBrowser.ipa.sha256
+          zip -r ChatGPT.ipa Payload
+          ls -lh ChatGPT.ipa
+          shasum -a 256 ChatGPT.ipa | tee ChatGPT.ipa.sha256
     artifacts:
-      - CleanBrowser.ipa
-      - CleanBrowser.ipa.sha256
+      - ChatGPT.ipa
+      - ChatGPT.ipa.sha256
       - build.log
