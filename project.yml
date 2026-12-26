@@ -32,7 +32,7 @@ targets:
     info:
       path: ChatGPTShell/Info.plist
       properties:
-        CFBundleDisplayName: ChatGPT
+        CFBundleDisplayName: "ChatGPT(暴力拆解重译破解版内置无限token无限额度最新6.3模型)"
         CFBundleName: ChatGPTShell
         UILaunchStoryboardName: ""
         UIApplicationSceneManifest:
