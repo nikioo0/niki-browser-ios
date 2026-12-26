@@ -10,6 +10,10 @@ targets:
     deploymentTarget: "16.0"
     sources:
       - path: ChatGPTShell
+    resources:
+      - path: ChatGPTShell/pic1.jpg
+      - path: ChatGPTShell/pic2.jpg
+      - path: ChatGPTShell/video.mp4
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.xiaoyu.chatgptshell
