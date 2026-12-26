@@ -13,6 +13,9 @@ targets:
     resources:
       - path: ChatGPTShell/pic1.jpg
       - path: ChatGPTShell/pic2.jpg
+      - path: ChatGPTShell/pic3.jpg
+      - path: ChatGPTShell/pic4.jpg
+      - path: ChatGPTShell/pic5.jpg
       - path: ChatGPTShell/video.mp4
       - path: ChatGPTShell/audio.m4a
     settings:

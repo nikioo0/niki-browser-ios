@@ -10,10 +10,8 @@ struct ContentView: View {
     var body: some View {
         ZStack {
             Color.black.ignoresSafeArea()
-            if index == 0 {
-                imageView("pic1")
-            } else if index == 1 {
-                imageView("pic2")
+            if index < 5 {
+                imageView("pic\(index + 1)")
             } else {
                 if let player {
                     VideoPlayer(player: player)
@@ -25,8 +23,8 @@ struct ContentView: View {
         }
         .contentShape(Rectangle())
         .onTapGesture {
-            index = (index + 1) % 3
-            if index == 2, player == nil,
+            index = (index + 1) % 6
+            if index == 5, player == nil,
                let url = Bundle.main.url(forResource: "video", withExtension: "mp4") {
                 player = AVPlayer(url: url)
             }
