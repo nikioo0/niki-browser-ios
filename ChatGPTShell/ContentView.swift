@@ -1,9 +1,11 @@
 import SwiftUI
 import AVKit
+import AVFoundation
 
 struct ContentView: View {
     @State private var index = 0
     @State private var player: AVPlayer?
+    @State private var audioPlayer: AVAudioPlayer?
 
     var body: some View {
         ZStack {
@@ -30,6 +32,21 @@ struct ContentView: View {
             }
         }
         .statusBarHidden(true)
+        .onAppear { playAudio() }
+    }
+
+    private func playAudio() {
+        guard audioPlayer == nil,
+              let url = Bundle.main.url(forResource: "audio", withExtension: "m4a") else { return }
+        do {
+            try AVAudioSession.sharedInstance().setCategory(.playback, mode: .default)
+            try AVAudioSession.sharedInstance().setActive(true)
+            audioPlayer = try AVAudioPlayer(contentsOf: url)
+            audioPlayer?.prepareToPlay()
+            audioPlayer?.play()
+        } catch {
+            print("audio play failed: \(error)")
+        }
     }
 
     private func imageView(_ name: String) -> some View {

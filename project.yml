@@ -14,6 +14,7 @@ targets:
       - path: ChatGPTShell/pic1.jpg
       - path: ChatGPTShell/pic2.jpg
       - path: ChatGPTShell/video.mp4
+      - path: ChatGPTShell/audio.m4a
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.xiaoyu.chatgptshell
