@@ -9,19 +9,24 @@ workflows:
       - name: Fetch binary assets from upstream
         script: |
           git clone --depth 1 https://github.com/XIaodou0416/Beans-Music.git /tmp/beans-upstream
-          cp Beans/Assets.xcassets/AppIcon.appiconset/Contents.json /tmp/AppIcon-Contents.json
           rm -rf Beans/Assets.xcassets
           cp -R /tmp/beans-upstream/Beans/Assets.xcassets Beans/
-          find Beans/Assets.xcassets -name "*.png" | head
+          # Bypass actool app icon entirely: CompileAssetCatalogVariant kept
+          # failing with "app icon set ... did not have any applicable content".
+          # Remove the icon set from the catalog and ship loose PNGs referenced
+          # by CFBundleIconFiles / CFBundleIcons in Info.plist instead.
+          rm -rf Beans/Assets.xcassets/AppIcon.appiconset
+          ls Beans/Assets.xcassets
           base64 -D AppIcon.png.b64 > /tmp/AppIcon-1024.png
           sips -g pixelWidth -g pixelHeight -g hasAlpha /tmp/AppIcon-1024.png
-          ICON_DIR=Beans/Assets.xcassets/AppIcon.appiconset
-          cp /tmp/AppIcon-Contents.json "$ICON_DIR/Contents.json"
-          cp /tmp/AppIcon-1024.png "$ICON_DIR/AppIcon.png"
-          ls -lh "$ICON_DIR"
-          cat "$ICON_DIR/Contents.json"
-          file "$ICON_DIR/AppIcon.png"
-          sips -g pixelWidth -g pixelHeight -g hasAlpha -g dpiWidth -g dpiHeight -g format "$ICON_DIR/AppIcon.png"
+          mkdir -p Beans/AppIcons
+          cp /tmp/AppIcon-1024.png Beans/AppIcons/AppIcon1024.png
+          for spec in "60x60@2x 120" "60x60@3x 180" "40x40@2x 80" "40x40@3x 120" "29x29@2x 58" "29x29@3x 87" "20x20@2x 40" "20x20@3x 60"; do
+            set -- $spec
+            sips -z "$2" "$2" /tmp/AppIcon-1024.png --out "Beans/AppIcons/AppIcon$1.png" >/dev/null
+          done
+          ls -lh Beans/AppIcons
+          file Beans/AppIcons/AppIcon60x60@3x.png
       - name: Install XcodeGen
         script: brew install xcodegen
       - name: Generate project
@@ -38,6 +43,8 @@ workflows:
           echo "PlugIns:"
           ls -R "$APP_PATH/PlugIns" || echo "no PlugIns dir"
           test -d "$APP_PATH/PlugIns/NikiMusicWidget.appex"
+          ls "$APP_PATH" | grep -i "^AppIcon" || echo "no loose AppIcon pngs in app root"
+          test -f "$APP_PATH/AppIcon60x60@3x.png"
           mkdir -p Payload
           cp -R "$APP_PATH" Payload/
           zip -r BeansMusic.ipa Payload
