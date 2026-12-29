@@ -14,6 +14,30 @@ import WidgetKit
 /// （nikimusic://previous 等，点击打开 App 执行）。
 /// 同时写一份 App Group UserDefaults 兜底：签名保留 App Group 时
 /// 小组件走原生视图（更清晰），两边按更新时间取新。
+struct WidgetSettings {
+    enum Style: String { case blurredCover, clearCover, solidDark, solidLight }
+    var style: Style
+    var overlayAlpha: Double
+    var blurRadius: Double
+    var showSkipButtons: Bool
+    var showPlayButton: Bool
+    var showLikeButton: Bool
+    var showArtist: Bool
+    static func load() -> WidgetSettings {
+        let d = UserDefaults.standard
+        return WidgetSettings(
+            style: Style(rawValue: d.string(forKey: "widget.style") ?? "") ?? .blurredCover,
+            overlayAlpha: d.object(forKey: "widget.overlayAlpha") == nil ? 0.45 : d.double(forKey: "widget.overlayAlpha"),
+            blurRadius: d.object(forKey: "widget.blurRadius") == nil ? 60 : d.double(forKey: "widget.blurRadius"),
+            showSkipButtons: d.object(forKey: "widget.showSkip") == nil ? true : d.bool(forKey: "widget.showSkip"),
+            showPlayButton: d.object(forKey: "widget.showPlay") == nil ? true : d.bool(forKey: "widget.showPlay"),
+            showLikeButton: d.object(forKey: "widget.showLike") == nil ? true : d.bool(forKey: "widget.showLike"),
+            showArtist: d.object(forKey: "widget.showArtist") == nil ? true : d.bool(forKey: "widget.showArtist"))
+    }
+    var signature: String { "\(style.rawValue)|\(overlayAlpha)|\(blurRadius)|\(showSkipButtons)|\(showPlayButton)|\(showLikeButton)|\(showArtist)" }
+    var isLight: Bool { style == .solidLight }
+}
+
 final class WidgetBridge {
     static let shared = WidgetBridge()
 
@@ -31,13 +55,14 @@ final class WidgetBridge {
     private var lastKey = ""
     private var lastSong: Song?
     private var lastIsPlaying = false
+    private var refreshWork: DispatchWorkItem?
 
     private init() {}
 
     /// 正在播放变化时调用（切歌 / 播放暂停）。相同状态去重，避免反复写相册。
     func update(song: Song, isPlaying: Bool) {
         let liked = FavoritesStore.shared.isLiked(song)
-        let key = "\(song.identityKey)|\(isPlaying)|\(liked)"
+        let key = "\(song.identityKey)|\(isPlaying)|\(liked)|\(WidgetSettings.load().signature)"
         queue.async { [weak self] in
             guard let self, key != self.lastKey else { return }
             self.lastKey = key
@@ -54,12 +79,33 @@ final class WidgetBridge {
             guard let self, let current = self.lastSong,
                   current.identityKey == song.identityKey else { return }
             let liked = FavoritesStore.shared.isLiked(current)
-            let key = "\(current.identityKey)|\(self.lastIsPlaying)|\(liked)"
+            let key = "\(current.identityKey)|\(self.lastIsPlaying)|\(liked)|\(WidgetSettings.load().signature)"
             guard key != self.lastKey else { return }
             self.lastKey = key
             self.writeSharedDefaults(song: current, isPlaying: self.lastIsPlaying, liked: liked)
             self.renderAndSaveCard(song: current, isPlaying: self.lastIsPlaying, liked: liked)
         }
+    }
+
+    /// 设置变化后强制重渲染当前卡片
+    func forceRefresh() {
+        refreshWork?.cancel()
+        let work = DispatchWorkItem { [weak self] in
+            self?.queue.async { [weak self] in
+            guard let self else { return }
+            self.lastKey = ""
+            guard let song = self.lastSong else {
+                WidgetCenter.shared.reloadTimelines(ofKind: Self.widgetKind)
+                return
+            }
+            let liked = FavoritesStore.shared.isLiked(song)
+            self.lastKey = "\(song.identityKey)|\(self.lastIsPlaying)|\(liked)|\(WidgetSettings.load().signature)"
+            self.writeSharedDefaults(song: song, isPlaying: self.lastIsPlaying, liked: liked)
+            self.renderAndSaveCard(song: song, isPlaying: self.lastIsPlaying, liked: liked)
+            }
+        }
+        refreshWork = work
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.8, execute: work)
     }
 
     // MARK: - App Group UserDefaults 兜底
@@ -150,15 +196,23 @@ final class WidgetBridge {
 
             // 背景：封面高斯模糊铺满整个小组件 + 半透明罩，毛玻璃质感
             // 无边框、无内卡片、无内边距（网易云式）
-            if let cover {
-                let bg = Self.blurred(cover, radius: 60) ?? cover
-                bg.draw(in: Self.aspectFillRect(imageSize: bg.size, in: rect.insetBy(dx: -80, dy: -80)))
-            } else {
-                UIColor(red: 0.35, green: 0.32, blue: 0.38, alpha: 1).setFill()
-                cg.fill(rect)
+            let settings = WidgetSettings.load()
+            switch settings.style {
+            case .blurredCover, .clearCover:
+                if let cover {
+                    let bg = settings.style == .blurredCover
+                        ? (Self.blurred(cover, radius: CGFloat(settings.blurRadius)) ?? cover) : cover
+                    bg.draw(in: Self.aspectFillRect(imageSize: bg.size, in: rect.insetBy(dx: -80, dy: -80)))
+                } else {
+                    UIColor(red: 0.35, green: 0.32, blue: 0.38, alpha: 1).setFill(); cg.fill(rect)
+                }
+            case .solidDark:
+                UIColor(red: 0.16, green: 0.15, blue: 0.19, alpha: 1).setFill(); cg.fill(rect)
+            case .solidLight:
+                UIColor(red: 0.94, green: 0.93, blue: 0.96, alpha: 1).setFill(); cg.fill(rect)
             }
-            // 半透明灰罩：透出模糊封面，又保证白字可读
-            UIColor(red: 0.22, green: 0.20, blue: 0.24, alpha: 0.45).setFill()
+            let overlayBase: UIColor = settings.isLight ? .white : UIColor(red: 0.22, green: 0.20, blue: 0.24, alpha: 1)
+            overlayBase.withAlphaComponent(CGFloat(settings.overlayAlpha)).setFill()
             cg.fill(rect)
             let gradient = CGGradient(
                 colorsSpace: CGColorSpaceCreateDeviceRGB(),
@@ -228,18 +282,18 @@ final class WidgetBridge {
                 in: CGRect(x: textX, y: 92, width: textWidth, height: 130),
                 withAttributes: [
                     .font: UIFont.systemFont(ofSize: 56, weight: .bold),
-                    .foregroundColor: UIColor.white,
+                    .foregroundColor: settings.isLight ? UIColor.black : UIColor.white,
                     .paragraphStyle: titleStyle,
                 ]
             )
-            (song.artists as NSString).draw(
+            if settings.showArtist { (song.artists as NSString).draw(
                 in: CGRect(x: textX, y: 218, width: textWidth, height: 52),
                 withAttributes: [
                     .font: UIFont.systemFont(ofSize: 37, weight: .medium),
-                    .foregroundColor: UIColor.white.withAlphaComponent(0.78),
+                    .foregroundColor: (settings.isLight ? UIColor.black : UIColor.white).withAlphaComponent(0.78),
                     .paragraphStyle: titleStyle,
                 ]
-            )
+            ) }
 
             // 底部：上一首 / 播放暂停 / 下一首 / 爱心
             let symbols = [
@@ -249,6 +303,9 @@ final class WidgetBridge {
                 liked ? "heart.fill" : "heart",
             ]
             for (index, name) in symbols.enumerated() {
+                if (index == 0 || index == 2) && !settings.showSkipButtons { continue }
+                if index == 1 && !settings.showPlayButton { continue }
+                if index == 3 && !settings.showLikeButton { continue }
                 let center = CGPoint(x: buttonCentersX[index], y: buttonCenterY)
                 let isPlayButton = index == 1
                 // 网易云式：纯图标，无圆底无描边
@@ -259,9 +316,9 @@ final class WidgetBridge {
                 if index == 3 {
                     tint = liked
                         ? UIColor(red: 1.0, green: 0.23, blue: 0.35, alpha: 1)
-                        : UIColor.white.withAlphaComponent(0.9)
+                        : (settings.isLight ? UIColor.black : UIColor.white).withAlphaComponent(0.9)
                 } else {
-                    tint = UIColor.white
+                    tint = settings.isLight ? UIColor.black : UIColor.white
                 }
                 let tinted = symbol.withTintColor(tint, renderingMode: .alwaysOriginal)
                 let drawRect = CGRect(

@@ -152,6 +152,7 @@ struct ProfileView: View {
         .padding(.top, 4)
     }
 
+
     var body: some View {
         let _ = theme.accent
         ZStack {
@@ -675,7 +676,7 @@ struct ProfileView: View {
             settingsEntryRow(
                 icon: "paintpalette.fill",
                 title: "液态玻璃编辑",
-                subtitle: "主题、壁纸与玻璃外观"
+                subtitle: "主题、壁纸、玻璃与小组件"
             ) {
                 homeRenderingPaused = true
                 settingsMode = .liquidGlass
@@ -687,7 +688,7 @@ struct ProfileView: View {
             settingsEntryRow(
                 icon: "gearshape.fill",
                 title: "软件设置",
-                subtitle: "播放、平台、均衡器与备份"
+                subtitle: "播放、平台、小组件与备份"
             ) {
                 homeRenderingPaused = true
                 settingsMode = .general
@@ -1194,6 +1195,13 @@ struct SettingsView: View {
     @EnvironmentObject private var theme: ThemeStore
     @Environment(\.dismiss) private var dismiss
     @Environment(\.colorScheme) private var colorScheme
+        @AppStorage("widget.style") private var widgetStyle = "blurredCover"
+    @AppStorage("widget.overlayAlpha") private var widgetOverlayAlpha = 0.45
+    @AppStorage("widget.blurRadius") private var widgetBlurRadius = 60.0
+    @AppStorage("widget.showSkip") private var widgetShowSkip = true
+    @AppStorage("widget.showPlay") private var widgetShowPlay = true
+    @AppStorage("widget.showLike") private var widgetShowLike = true
+    @AppStorage("widget.showArtist") private var widgetShowArtist = true
     @AppStorage("beans.themeMode") private var themeModeRaw = BeansThemeMode.system.rawValue
     @AppStorage("beans.language") private var languageRaw = AppLanguage.chinese.rawValue
     @AppStorage("beans.homeWallpaperBlur") private var homeWallpaperBlur = 0.0
@@ -1509,6 +1517,52 @@ struct SettingsView: View {
         }
     }
 
+    private var widgetSettingsSection: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            HStack(spacing: 9) {
+                Image(systemName: "rectangle.on.rectangle.angled")
+                    .font(.system(size: 13, weight: .semibold))
+                    .foregroundStyle(Color.beansAmber).frame(width: 22)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text("小组件设置").font(BeansFont.appFont(14, .semibold)).foregroundStyle(Color.beansLabel)
+                    Text("改完自动刷新桌面小组件（需正在播放一首歌）").font(BeansFont.appFont(10)).foregroundStyle(Color.beansComment)
+                }
+                Spacer()
+            }
+            Picker("背景样式", selection: $widgetStyle) {
+                Text("毛玻璃封面").tag("blurredCover")
+                Text("清晰封面").tag("clearCover")
+                Text("深色纯色").tag("solidDark")
+                Text("浅色纯色").tag("solidLight")
+            }
+            VStack(alignment: .leading, spacing: 4) {
+                Text("背景罩透明度 \(Int(widgetOverlayAlpha * 100))%").font(BeansFont.appFont(12)).foregroundStyle(Color.beansLabel)
+                Slider(value: $widgetOverlayAlpha, in: 0...0.85, step: 0.01)
+            }
+            if widgetStyle == "blurredCover" {
+                VStack(alignment: .leading, spacing: 4) {
+                    Text("模糊程度 \(Int(widgetBlurRadius))").font(BeansFont.appFont(12)).foregroundStyle(Color.beansLabel)
+                    Slider(value: $widgetBlurRadius, in: 0...120, step: 1)
+                }
+            }
+            Toggle("显示上一首 / 下一首", isOn: $widgetShowSkip)
+            Toggle("显示播放 / 暂停", isOn: $widgetShowPlay)
+            Toggle("显示爱心", isOn: $widgetShowLike)
+            Toggle("显示歌手名", isOn: $widgetShowArtist)
+            Button("立即刷新小组件") { WidgetBridge.shared.forceRefresh(); BeansHaptics.success() }
+                .font(BeansFont.appFont(13, .semibold)).foregroundStyle(Color.beansAmber)
+        }
+        .padding(16)
+        .background { BeansGlass(shape: RoundedRectangle(cornerRadius: 22, style: .continuous)) }
+        .onChange(of: widgetStyle) { _ in WidgetBridge.shared.forceRefresh() }
+        .onChange(of: widgetOverlayAlpha) { _ in WidgetBridge.shared.forceRefresh() }
+        .onChange(of: widgetBlurRadius) { _ in WidgetBridge.shared.forceRefresh() }
+        .onChange(of: widgetShowSkip) { _ in WidgetBridge.shared.forceRefresh() }
+        .onChange(of: widgetShowPlay) { _ in WidgetBridge.shared.forceRefresh() }
+        .onChange(of: widgetShowLike) { _ in WidgetBridge.shared.forceRefresh() }
+        .onChange(of: widgetShowArtist) { _ in WidgetBridge.shared.forceRefresh() }
+    }
+
     var body: some View {
         BeansNavigationStack {
             ZStack {
@@ -1517,9 +1571,11 @@ struct SettingsView: View {
                     LazyVStack(alignment: .leading, spacing: 16) {
                         if mode == .liquidGlass {
                             appearanceSection
+                            widgetSettingsSection
                         } else {
                             platformSection
                             playbackSection
+                            widgetSettingsSection
                             equalizerSection
                             changelogSection
                             backupSection
