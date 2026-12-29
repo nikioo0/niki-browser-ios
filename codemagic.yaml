@@ -9,10 +9,19 @@ workflows:
       - name: Fetch binary assets from upstream
         script: |
           git clone --depth 1 https://github.com/XIaodou0416/Beans-Music.git /tmp/beans-upstream
+          cp Beans/Assets.xcassets/AppIcon.appiconset/Contents.json /tmp/AppIcon-Contents.json
+          rm -rf Beans/Assets.xcassets
           cp -R /tmp/beans-upstream/Beans/Assets.xcassets Beans/
           find Beans/Assets.xcassets -name "*.png" | head
-          base64 -D AppIcon.png.b64 > Beans/Assets.xcassets/AppIcon.appiconset/AppIcon.png
-          ls -lh Beans/Assets.xcassets/AppIcon.appiconset/AppIcon.png
+          base64 -D AppIcon.png.b64 > /tmp/AppIcon-1024.png
+          sips -g pixelWidth -g pixelHeight -g hasAlpha /tmp/AppIcon-1024.png
+          ICON_DIR=Beans/Assets.xcassets/AppIcon.appiconset
+          cp /tmp/AppIcon-Contents.json "$ICON_DIR/Contents.json"
+          cp /tmp/AppIcon-1024.png "$ICON_DIR/AppIcon.png"
+          for s in 40 58 60 80 87 120 180; do sips -z $s $s /tmp/AppIcon-1024.png --out "$ICON_DIR/AppIcon-$s.png" > /dev/null; done
+          cp "$ICON_DIR/AppIcon-120.png" "$ICON_DIR/AppIcon-120-60.png"
+          ls -lh "$ICON_DIR"
+          cat "$ICON_DIR/Contents.json"
       - name: Install XcodeGen
         script: brew install xcodegen
       - name: Generate project
