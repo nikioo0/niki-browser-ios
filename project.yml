@@ -15,6 +15,7 @@ targets:
     sources: [Beans]
     resources:
       - Beans/Assets.xcassets
+      - Beans/AppIconArtwork.png
       - Beans/en.lproj
       - Beans/zh-Hans.lproj
     dependencies:

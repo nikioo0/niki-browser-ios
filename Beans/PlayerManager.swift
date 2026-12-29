@@ -1688,28 +1688,79 @@ final class PlayerManager: NSObject, ObservableObject {
             MPMediaItemPropertyPlaybackDuration: max(duration, song.duration),
             MPNowPlayingInfoPropertyElapsedPlaybackTime: progress,
             MPNowPlayingInfoPropertyPlaybackRate: isPlaying ? rate : 0.0,
+            MPNowPlayingInfoPropertyMediaType: MPNowPlayingInfoMediaType.audio.rawValue,
+            MPNowPlayingInfoPropertyIsLiveStream: false,
         ]
         if let artworkURL = song.coverURL {
             let artworkKey = song.identityKey + "|" + artworkURL.absoluteString
             if let cached = Self.nowPlayingArtworkCache.object(forKey: artworkURL as NSURL) {
-                info[MPMediaItemPropertyArtwork] = MPMediaItemArtwork(boundsSize: cached.size) { _ in cached }
-            } else if lastNowPlayingArtworkKey != artworkKey {
-                lastNowPlayingArtworkKey = artworkKey
-                Task {
-                    if let data = try? Data(contentsOf: artworkURL), let image = UIImage(data: data) {
+                info[MPMediaItemPropertyArtwork] = Self.makeArtwork(cached)
+            } else {
+                // 封面还没下好时先用 App 图标占位，灵动岛/锁屏不显示空白
+                if let icon = Self.appIconImage {
+                    info[MPMediaItemPropertyArtwork] = Self.makeArtwork(icon)
+                }
+                if lastNowPlayingArtworkKey != artworkKey {
+                    lastNowPlayingArtworkKey = artworkKey
+                    let songKey = song.identityKey
+                    Task { [weak self] in
+                        var request = URLRequest(url: artworkURL)
+                        request.setValue("Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) AppleWebKit/605.1.15", forHTTPHeaderField: "User-Agent")
+                        let downloaded = try? await URLSession.shared.data(for: request)
+                        guard let data = downloaded?.0, let raw = UIImage(data: data) else {
+                            // 下载失败清掉标记，下次 updateNowPlaying 重新尝试，不再永久没封面
+                            await MainActor.run { [weak self] in
+                                if self?.lastNowPlayingArtworkKey == artworkKey {
+                                    self?.lastNowPlayingArtworkKey = nil
+                                }
+                            }
+                            return
+                        }
+                        let image = Self.squareArtwork(raw)
                         Self.nowPlayingArtworkCache.setObject(image, forKey: artworkURL as NSURL)
-                        var updated = MPNowPlayingInfoCenter.default().nowPlayingInfo ?? [:]
-                        updated[MPMediaItemPropertyArtwork] = MPMediaItemArtwork(boundsSize: image.size) { _ in image }
-                        MPNowPlayingInfoCenter.default().nowPlayingInfo = updated
+                        await MainActor.run { [weak self] in
+                            guard let self, self.currentSong?.identityKey == songKey else { return }
+                            self.updateNowPlaying()
+                        }
                     }
                 }
             }
         } else {
             lastNowPlayingArtworkKey = nil
+            if let icon = Self.appIconImage {
+                info[MPMediaItemPropertyArtwork] = Self.makeArtwork(icon)
+            }
         }
         MPNowPlayingInfoCenter.default().nowPlayingInfo = info
         // 桌面小组件同步正在播放（相册桥 + App Group 兜底，内部去重）
         WidgetBridge.shared.update(song: song, isPlaying: isPlaying)
+    }
+
+    /// App 图标图（打包时由 codemagic 从 AppIcon.png.b64 生成），封面缺失/未下好时占位
+    private static let appIconImage: UIImage? = {
+        if let url = Bundle.main.url(forResource: "AppIconArtwork", withExtension: "png"),
+           let data = try? Data(contentsOf: url), let image = UIImage(data: data) {
+            return squareArtwork(image)
+        }
+        return UIImage(named: "AppIcon")
+    }()
+
+    private static func makeArtwork(_ image: UIImage) -> MPMediaItemArtwork {
+        MPMediaItemArtwork(boundsSize: image.size) { _ in image }
+    }
+
+    /// 封面裁成 600x600 正方形：超大图/非正方形图系统可能不显示在灵动岛
+    private static func squareArtwork(_ image: UIImage) -> UIImage {
+        let side: CGFloat = 600
+        let format = UIGraphicsImageRendererFormat()
+        format.scale = 1
+        format.opaque = true
+        return UIGraphicsImageRenderer(size: CGSize(width: side, height: side), format: format).image { _ in
+            let scale = max(side / image.size.width, side / image.size.height)
+            let w = image.size.width * scale
+            let h = image.size.height * scale
+            image.draw(in: CGRect(x: (side - w) / 2, y: (side - h) / 2, width: w, height: h))
+        }
     }
 
     private func setupRemoteCommands() {

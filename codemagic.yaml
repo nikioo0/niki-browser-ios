@@ -34,6 +34,10 @@ workflows:
           file /tmp/AppIcon-1024.png
           sips -g pixelWidth -g pixelHeight -g hasAlpha /tmp/AppIcon-1024.png
           cp /tmp/AppIcon-1024.png "$ICONDIR/AppIcon-1024.png"
+          # Loose copy bundled as a resource: Now Playing artwork fallback
+          # so Dynamic Island / lock screen show the app icon, not blank.
+          cp /tmp/AppIcon-1024.png Beans/AppIconArtwork.png
+          test -s Beans/AppIconArtwork.png
           for spec in "20@2x 40" "20@3x 60" "29@2x 58" "29@3x 87" "40@2x 80" "40@3x 120" "60@2x 120" "60@3x 180"; do
             set -- $spec
             sips -z $2 $2 /tmp/AppIcon-1024.png --out "$ICONDIR/AppIcon-$1.png"
