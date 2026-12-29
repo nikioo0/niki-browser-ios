@@ -10,7 +10,7 @@
 
 ## 签名注意
 - Bundle ID 占位 com.xiaoyu.clearwidget，扩展 com.xiaoyu.clearwidget.widget，签名时扩展 ID 必须是主 App ID 后加 .widget
-- 照片靠 App Group group.com.xiaoyu.clearwidget 共享，签名保留 Entitlements 照片才能传到小组件；不保留其他样式照常用
+- 照片不靠 App Group：主 App 把选图存入系统相册「透明小组件」相簿，小组件扩展用 PhotoKit 读最新一张，LCsign 剥 App Group 不受影响；第一次选图需允许「所有照片」权限（App Group 仅作兜底）
 - 私有接口上架会被拒，只自签自用；系统更新后透明失效会退回白底，不崩
 
 ## 编译

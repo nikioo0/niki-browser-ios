@@ -43,7 +43,7 @@ struct ContentView: View {
                     Text("快捷方式样式里点图标直接跳：抖音、微信、网易云、Muse 等。编辑小组件时可换组合。")
                 }
                 Section("说明") {
-                    Text("照片存在 App Group 共享区。签名时请保留 Entitlements 里的 App Group，否则照片小组件读不到图，其他样式不受影响。")
+                    Text("选图后会存进系统相册的「透明小组件」相簿，小组件从相册读图，不靠 App Group，签名剥权限也不影响。第一次选图请允许「所有照片」权限。")
                         .font(.footnote).foregroundStyle(.secondary)
                 }
             }
@@ -54,10 +54,11 @@ struct ContentView: View {
                     if let data = try? await newItem.loadTransferable(type: Data.self),
                        let image = UIImage(data: data) {
                         photo = image
-                        if SharedStore.savePhoto(image) {
-                            message = "已保存，回桌面看照片小组件"
+                        _ = SharedStore.savePhoto(image)
+                        if let err = await PhotoBridge.saveToAlbum(image) {
+                            message = err
                         } else {
-                            message = "保存失败：签名时没保留 App Group，照片传不到小组件"
+                            message = "已存入相册「透明小组件」，回桌面长按小组件选照片样式"
                         }
                         WidgetCenter.shared.reloadAllTimelines()
                     }

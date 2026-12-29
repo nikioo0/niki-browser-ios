@@ -8,18 +8,25 @@ enum SharedStore {
     }
     static var photoURL: URL? { containerURL?.appendingPathComponent("widget-photo.jpg") }
 
+    /// 本地沙盒副本（主 App 预览用）；小组件读不到这里，靠 PhotoBridge 相册桥。
+    static var localPhotoURL: URL {
+        FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0]
+            .appendingPathComponent("widget-photo.jpg")
+    }
     static func savePhoto(_ image: UIImage) -> Bool {
-        guard let url = photoURL, let data = image.jpegData(compressionQuality: 0.85) else { return false }
-        do { try data.write(to: url, options: .atomic); return true } catch { return false }
+        guard let data = image.jpegData(compressionQuality: 0.85) else { return false }
+        var ok = (try? data.write(to: localPhotoURL, options: .atomic)) != nil
+        if let url = photoURL { ok = (try? data.write(to: url, options: .atomic)) != nil || ok }
+        return ok
     }
     static func loadPhoto() -> UIImage? {
-        guard let url = photoURL, let data = try? Data(contentsOf: url) else { return nil }
-        return UIImage(data: data)
+        // 小组件：先相册桥，再 App Group 兜底；主 App 还能读本地副本
+        if let img = PhotoBridge.loadLatestPhoto() { return img }
+        if let url = photoURL, let data = try? Data(contentsOf: url), let img = UIImage(data: data) { return img }
+        if let data = try? Data(contentsOf: localPhotoURL) { return UIImage(data: data) }
+        return nil
     }
-    static var hasPhoto: Bool {
-        guard let url = photoURL else { return false }
-        return FileManager.default.fileExists(atPath: url.path)
-    }
+    static var hasPhoto: Bool { loadPhoto() != nil }
 }
 
 struct ShortcutItem: Identifiable {

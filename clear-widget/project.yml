@@ -61,6 +61,7 @@ targets:
       properties:
         CFBundleDisplayName: 透明小组件
         CFBundleName: ClearWidgetExtension
+        NSPhotoLibraryUsageDescription: 小组件从「透明小组件」相簿读照片显示
         NSExtension:
           NSExtensionPointIdentifier: com.apple.widgetkit-extension
 schemes:

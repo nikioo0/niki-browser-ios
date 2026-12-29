@@ -47,6 +47,7 @@ struct ConfigurationIntent: WidgetConfigurationIntent {
 struct Entry: TimelineEntry {
     let date: Date
     let configuration: ConfigurationIntent
+    var photo: UIImage? = nil
 }
 
 struct Provider: AppIntentTimelineProvider {
@@ -54,14 +55,15 @@ struct Provider: AppIntentTimelineProvider {
         Entry(date: Date(), configuration: ConfigurationIntent())
     }
     func snapshot(for configuration: ConfigurationIntent, in context: Context) async -> Entry {
-        Entry(date: Date(), configuration: configuration)
+        Entry(date: Date(), configuration: configuration, photo: SharedStore.loadPhoto())
     }
     func timeline(for configuration: ConfigurationIntent, in context: Context) async -> Timeline<Entry> {
         let now = Date()
+        let photo = SharedStore.loadPhoto()
         var entries: [Entry] = []
         for minute in stride(from: 0, through: 60, by: 15) {
             entries.append(Entry(date: now.addingTimeInterval(TimeInterval(minute * 60)),
-                                 configuration: configuration))
+                                 configuration: configuration, photo: photo))
         }
         return Timeline(entries: entries, policy: .atEnd)
     }
@@ -91,7 +93,7 @@ struct ClearWidgetEntryView: View {
     }
 
     @ViewBuilder private var background: some View {
-        if entry.configuration.style == .photo, let photo = SharedStore.loadPhoto() {
+        if entry.configuration.style == .photo, let photo = entry.photo {
             Image(uiImage: photo).resizable().scaledToFill()
         } else if transparent {
             Color.clear
@@ -129,7 +131,7 @@ struct ClearWidgetEntryView: View {
     private var photoView: some View {
         VStack(alignment: .leading, spacing: 2) {
             Spacer()
-            if SharedStore.hasPhoto {
+            if entry.photo != nil {
                 Text(DateText.dateLine(entry.date))
                     .font(.subheadline.bold()).foregroundStyle(.white)
                 Text(DateText.countdownLine(now: entry.date))
