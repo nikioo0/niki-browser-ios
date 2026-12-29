@@ -1708,6 +1708,8 @@ final class PlayerManager: NSObject, ObservableObject {
             lastNowPlayingArtworkKey = nil
         }
         MPNowPlayingInfoCenter.default().nowPlayingInfo = info
+        // 桌面小组件同步正在播放（相册桥 + App Group 兜底，内部去重）
+        WidgetBridge.shared.update(song: song, isPlaying: isPlaying)
     }
 
     private func setupRemoteCommands() {

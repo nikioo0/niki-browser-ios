@@ -16,6 +16,14 @@ targets:
     resources:
       - Beans/en.lproj
       - Beans/zh-Hans.lproj
+    dependencies:
+      - target: NikiMusicWidget
+        embed: true
+    entitlements:
+      path: Beans/Beans.entitlements
+      properties:
+        com.apple.security.application-groups:
+          - group.com.beans.app
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.beans.app
@@ -41,12 +49,45 @@ targets:
         CADisableMinimumFrameDurationOnPhone: true
         NSAppTransportSecurity:
           NSAllowsArbitraryLoads: true
+        NSPhotoLibraryUsageDescription: 用于把正在播放的歌曲卡片存入专用相簿，供桌面小组件显示
+        NSPhotoLibraryAddUsageDescription: 用于把正在播放的歌曲卡片存入专用相簿，供桌面小组件显示
+        CFBundleURLTypes:
+          - CFBundleURLName: com.beans.app
+            CFBundleURLSchemes:
+              - nikimusic
+
+  NikiMusicWidget:
+    type: app-extension
+    platform: iOS
+    sources: [Widget]
+    entitlements:
+      path: Widget/Widget.entitlements
+      properties:
+        com.apple.security.application-groups:
+          - group.com.beans.app
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.beans.app.widget
+        MARKETING_VERSION: "1.6.5.1"
+        CURRENT_PROJECT_VERSION: "39"
+        TARGETED_DEVICE_FAMILY: "1"
+        SKIP_INSTALL: true
+    info:
+      path: Widget/Info.plist
+      properties:
+        CFBundleDisplayName: Niki Music
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        NSPhotoLibraryUsageDescription: 用于读取专用相簿中的正在播放卡片并显示在桌面小组件上
+        NSExtension:
+          NSExtensionPointIdentifier: com.apple.widgetkit-extension
 
 schemes:
   Beans:
     build:
       targets:
         Beans: all
+        NikiMusicWidget: all
     run:
       config: Debug
     archive:

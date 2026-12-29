@@ -22,8 +22,8 @@ struct ProfileView: View {
 
     /// 统一账号登录面板（网易云 + QQ 音乐整合）
     @State private var showAccountHub = false
-    /// 设置页（外观 + 歌词翻译等）
-    @State private var showSettings = false
+    /// 设置页（液态玻璃编辑 / 软件设置，从我的页入口进入）
+    @State private var settingsMode: SettingsView.Mode?
     @State private var showSectionSort = false
     /// 我的界面板块顺序（账号 / 关于，可自定义）
     @State private var profileOrder = SectionOrderStore.load(SectionOrderStore.profileKey, defaults: SectionOrderStore.profileDefaults)
@@ -120,11 +120,6 @@ struct ProfileView: View {
                         showSectionSort = true
                     }
                 }
-                GlassIconButton(systemName: "gearshape.fill", forceLiquid: true) {
-                    BeansHaptics.tap()
-                    homeRenderingPaused = true
-                    showSettings = true
-                }
             }
         }
         .padding(.top, 8)
@@ -142,11 +137,6 @@ struct ProfileView: View {
                         BeansHaptics.tap()
                         showSectionSort = true
                     }
-                }
-                GlassIconButton(systemName: "gearshape", forceLiquid: true) {
-                    BeansHaptics.tap()
-                    homeRenderingPaused = true
-                    showSettings = true
                 }
             }
             Text(LocalizedStringKey(accountStatusLine))
@@ -182,7 +172,7 @@ struct ProfileView: View {
                         case "账号":
                             userCard
                         case "关于":
-                            EmptyView()
+                            settingsEntries
                         default:
                             EmptyView()
                         }
@@ -226,8 +216,8 @@ struct ProfileView: View {
                 .environmentObject(auth)
                 .environmentObject(theme)
         }
-        .fullScreenCover(isPresented: $showSettings) {
-            SettingsView()
+        .fullScreenCover(item: $settingsMode) { mode in
+            SettingsView(mode: mode)
                 .environmentObject(theme)
                 .environmentObject(player)
                 .ignoresSafeArea(.all)
@@ -679,6 +669,71 @@ struct ProfileView: View {
         .beansCardShadow(radius: 9, y: 3)
     }
 
+    /// 我的页入口：液态玻璃编辑 + 软件设置（原更新/交流群/赞助四项位置，右上角齿轮已移至此处）
+    private var settingsEntries: some View {
+        VStack(spacing: 0) {
+            settingsEntryRow(
+                icon: "paintpalette.fill",
+                title: "液态玻璃编辑",
+                subtitle: "主题、壁纸与玻璃外观"
+            ) {
+                homeRenderingPaused = true
+                settingsMode = .liquidGlass
+            }
+            Rectangle()
+                .fill(Color.beansLabel.opacity(0.08))
+                .frame(height: 1)
+                .padding(.leading, 54)
+            settingsEntryRow(
+                icon: "gearshape.fill",
+                title: "软件设置",
+                subtitle: "播放、平台、均衡器与备份"
+            ) {
+                homeRenderingPaused = true
+                settingsMode = .general
+            }
+        }
+        .background {
+            BeansGlass(shape: RoundedRectangle(cornerRadius: 22, style: .continuous))
+        }
+        .clipShape(RoundedRectangle(cornerRadius: 22, style: .continuous))
+    }
+
+    private func settingsEntryRow(
+        icon: String,
+        title: String,
+        subtitle: String,
+        action: @escaping () -> Void
+    ) -> some View {
+        Button {
+            BeansHaptics.tap()
+            action()
+        } label: {
+            HStack(spacing: 12) {
+                Image(systemName: icon)
+                    .font(.system(size: 15))
+                    .foregroundStyle(Color.beansAmber)
+                    .frame(width: 28)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(title)
+                        .font(BeansFont.appFont(15))
+                        .foregroundStyle(Color.beansLabel)
+                    Text(subtitle)
+                        .font(BeansFont.appFont(11))
+                        .foregroundStyle(Color.beansComment)
+                }
+                Spacer()
+                Image(systemName: "chevron.right")
+                    .font(.system(size: 11, weight: .semibold))
+                    .foregroundStyle(Color.beansComment.opacity(0.6))
+            }
+            .padding(.horizontal, 14)
+            .padding(.vertical, 14)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(GlassPressButtonStyle(scale: 0.98))
+    }
+
     private var profileVersionFooter: some View {
         Text(appVersionText)
             .font(BeansFont.appFont(11))
@@ -1120,9 +1175,22 @@ struct AccountHubSheet: View {
 
 }
 
-// MARK: - 设置页（外观 + 歌词翻译，从「我的」右上角齿轮进入）
+// MARK: - 设置页（液态玻璃编辑 / 软件设置，从「我的」页入口进入）
 
 struct SettingsView: View {
+    /// 液态玻璃编辑只显示外观部分；软件设置显示其余全部
+    enum Mode: String, Identifiable {
+        case liquidGlass
+        case general
+        var id: String { rawValue }
+    }
+
+    let mode: Mode
+
+    init(mode: Mode = .general) {
+        self.mode = mode
+        _appearanceExpanded = State(initialValue: mode == .liquidGlass)
+    }
     @EnvironmentObject private var theme: ThemeStore
     @Environment(\.dismiss) private var dismiss
     @Environment(\.colorScheme) private var colorScheme
@@ -1447,12 +1515,16 @@ struct SettingsView: View {
                 GlassBackdrop(customColor: theme.backgroundSyncAll ? theme.customBackground : nil)
                 ScrollView {
                     LazyVStack(alignment: .leading, spacing: 16) {
-                        themeSection
-                        playbackSection
-                        equalizerSection
-                        changelogSection
-                        backupSection
-                        logSection
+                        if mode == .liquidGlass {
+                            appearanceSection
+                        } else {
+                            platformSection
+                            playbackSection
+                            equalizerSection
+                            changelogSection
+                            backupSection
+                            logSection
+                        }
                         footerNote
                     }
                     .padding(.horizontal, 16)
@@ -1463,7 +1535,7 @@ struct SettingsView: View {
                 }
                 .beansScrollIndicatorsHidden()
             }
-            .navigationTitle("设置")
+            .navigationTitle(mode == .liquidGlass ? "液态玻璃编辑" : "软件设置")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .confirmationAction) {

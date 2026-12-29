@@ -49,6 +49,24 @@ struct BeansApp: App {
                 }
             }
             .environment(\.locale, Locale(identifier: languageRaw))
+            .onOpenURL { url in
+                // 桌面小组件按钮：nikimusic://previous|toggle|next|like|nowplaying
+                guard url.scheme == "nikimusic" else { return }
+                switch url.host {
+                case "previous":
+                    player.previous()
+                case "toggle":
+                    player.togglePlayPause()
+                case "next":
+                    player.next()
+                case "like":
+                    if let song = player.currentSong {
+                        Task { _ = await favorites.toggle(song) }
+                    }
+                default:
+                    break
+                }
+            }
             .task {
                 // 先让系统完成首帧，再恢复仅影响已安装用户的数据与媒体偏好。
                 await Task.yield()

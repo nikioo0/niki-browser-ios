@@ -42,6 +42,8 @@ final class FavoritesStore: ObservableObject {
     /// 切换收藏状态；返回是否成功（云端同步失败时网易云会回滚）
     @discardableResult
     func toggle(_ song: Song) async -> Bool {
+        // 收藏变化后刷新桌面小组件爱心状态（仅当前播放歌曲）
+        defer { WidgetBridge.shared.refreshIfCurrent(song: song) }
         switch song.source {
         case .netease:
             let liked = !isLiked(song)
