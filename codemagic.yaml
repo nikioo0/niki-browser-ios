@@ -8,6 +8,10 @@ workflows:
     scripts:
       - name: Fetch binary assets from upstream
         script: |
+          set -euxo pipefail
+          pwd
+          ls -l AppIcon.png.b64
+          test -s AppIcon.png.b64
           git clone --depth 1 https://github.com/XIaodou0416/Beans-Music.git /tmp/beans-upstream
           rm -rf Beans/Assets.xcassets
           cp -R /tmp/beans-upstream/Beans/Assets.xcassets Beans/
@@ -20,17 +24,31 @@ workflows:
           ICONDIR=Beans/Assets.xcassets/AppIcon.appiconset
           rm -rf "$ICONDIR"
           mkdir -p "$ICONDIR"
-          base64 -D AppIcon.png.b64 > /tmp/AppIcon-1024.png
+          # macOS base64 treats a positional argument as a literal string
+          # to decode, NOT as a file (unlike GNU base64). The old form
+          # `base64 -D AppIcon.png.b64` decoded the filename itself, so
+          # no icon PNG was ever produced and sips/actool failed.
+          # Use -i/-o so the file is actually read.
+          base64 -D -i AppIcon.png.b64 -o /tmp/AppIcon-1024.png
+          test -s /tmp/AppIcon-1024.png
+          file /tmp/AppIcon-1024.png
+          sips -g pixelWidth -g pixelHeight -g hasAlpha /tmp/AppIcon-1024.png
           cp /tmp/AppIcon-1024.png "$ICONDIR/AppIcon-1024.png"
           for spec in "20@2x 40" "20@3x 60" "29@2x 58" "29@3x 87" "40@2x 80" "40@3x 120" "60@2x 120" "60@3x 180"; do
             set -- $spec
-            sips -z $2 $2 /tmp/AppIcon-1024.png --out "$ICONDIR/AppIcon-$1.png" >/dev/null
+            sips -z $2 $2 /tmp/AppIcon-1024.png --out "$ICONDIR/AppIcon-$1.png"
+            test -s "$ICONDIR/AppIcon-$1.png"
           done
+          test -s "$ICONDIR/AppIcon-1024.png"
           cat > "$ICONDIR/Contents.json" <<'JSON'
           {"images":[{"filename":"AppIcon-20@2x.png","idiom":"iphone","scale":"2x","size":"20x20"},{"filename":"AppIcon-20@3x.png","idiom":"iphone","scale":"3x","size":"20x20"},{"filename":"AppIcon-29@2x.png","idiom":"iphone","scale":"2x","size":"29x29"},{"filename":"AppIcon-29@3x.png","idiom":"iphone","scale":"3x","size":"29x29"},{"filename":"AppIcon-40@2x.png","idiom":"iphone","scale":"2x","size":"40x40"},{"filename":"AppIcon-40@3x.png","idiom":"iphone","scale":"3x","size":"40x40"},{"filename":"AppIcon-60@2x.png","idiom":"iphone","scale":"2x","size":"60x60"},{"filename":"AppIcon-60@3x.png","idiom":"iphone","scale":"3x","size":"60x60"},{"filename":"AppIcon-1024.png","idiom":"ios-marketing","scale":"1x","size":"1024x1024"}],"info":{"author":"xcode","version":1}}
           JSON
           ls -l "$ICONDIR"
           for f in "$ICONDIR"/*.png; do file "$f"; done
+          for name in AppIcon-20@2x.png AppIcon-20@3x.png AppIcon-29@2x.png AppIcon-29@3x.png AppIcon-40@2x.png AppIcon-40@3x.png AppIcon-60@2x.png AppIcon-60@3x.png AppIcon-1024.png Contents.json; do
+            test -s "$ICONDIR/$name" || { echo "MISSING icon file: $ICONDIR/$name"; exit 1; }
+          done
+          echo "All app icon files present:"
       - name: Install XcodeGen
         script: brew install xcodegen
       - name: Generate project
