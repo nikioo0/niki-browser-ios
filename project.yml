@@ -2,37 +2,70 @@ name: CleanBrowser
 options:
   bundleIdPrefix: com.xiaoyu
   deploymentTarget:
-    iOS: "16.0"
+    iOS: "17.0"
 targets:
   CleanBrowser:
     type: application
     platform: iOS
-    deploymentTarget: "16.0"
+    deploymentTarget: "17.0"
     sources:
-      - path: CleanBrowser
+      - path: clear-widget/ClearWidgetApp
+        excludes:
+          - "Assets.xcassets"
+      - path: clear-widget/Shared
+    dependencies:
+      - target: ClearWidgetExtension
+        embed: true
     settings:
       base:
-        PRODUCT_BUNDLE_IDENTIFIER: com.xiaoyu.cleanbrowser
-        PRODUCT_NAME: CleanBrowser
-        MARKETING_VERSION: "1.4"
+        PRODUCT_BUNDLE_IDENTIFIER: com.xiaoyu.clearwidget
+        PRODUCT_NAME: ClearWidgetApp
+        MARKETING_VERSION: "1.0"
         CURRENT_PROJECT_VERSION: "1"
         TARGETED_DEVICE_FAMILY: "1,2"
         SWIFT_VERSION: "5.0"
-        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
         CODE_SIGNING_ALLOWED: "NO"
         CODE_SIGNING_REQUIRED: "NO"
+        CODE_SIGN_ENTITLEMENTS: clear-widget/ClearWidgetApp/ClearWidgetApp.entitlements
     info:
-      path: CleanBrowser/Info.plist
+      path: clear-widget/ClearWidgetApp/Info.plist
       properties:
-        CFBundleDisplayName: Nikari
-        CFBundleName: CleanBrowser
+        CFBundleDisplayName: 透明小组件
+        CFBundleName: ClearWidgetApp
         UILaunchStoryboardName: ""
         UIApplicationSceneManifest:
           UIApplicationSupportsMultipleScenes: false
         UISupportedInterfaceOrientations:
           - UIInterfaceOrientationPortrait
-          - UIInterfaceOrientationLandscapeLeft
-          - UIInterfaceOrientationLandscapeRight
-        NSPhotoLibraryAddUsageDescription: 保存下载的图片和视频到相册
-        NSAppTransportSecurity:
-          NSAllowsArbitraryLoads: true
+        NSPhotoLibraryUsageDescription: 选图片做小组件背景
+  ClearWidgetExtension:
+    type: app-extension
+    platform: iOS
+    deploymentTarget: "17.0"
+    sources:
+      - path: clear-widget/ClearWidgetExtension
+      - path: clear-widget/Shared
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.xiaoyu.clearwidget.widget
+        PRODUCT_NAME: ClearWidgetExtension
+        MARKETING_VERSION: "1.0"
+        CURRENT_PROJECT_VERSION: "1"
+        TARGETED_DEVICE_FAMILY: "1,2"
+        SWIFT_VERSION: "5.0"
+        CODE_SIGNING_ALLOWED: "NO"
+        CODE_SIGNING_REQUIRED: "NO"
+        CODE_SIGN_ENTITLEMENTS: clear-widget/ClearWidgetExtension/ClearWidgetExtension.entitlements
+        SKIP_INSTALL: "YES"
+    info:
+      path: clear-widget/ClearWidgetExtension/Info.plist
+      properties:
+        CFBundleDisplayName: 透明小组件
+        CFBundleName: ClearWidgetExtension
+        NSExtension:
+          NSExtensionPointIdentifier: com.apple.widgetkit-extension
+schemes:
+  CleanBrowser:
+    build:
+      targets:
+        CleanBrowser: all
