@@ -118,63 +118,39 @@ struct NowPlayingWidgetView: View {
     }
 
     private var background: some View {
+        // 背景铺满整个小组件：无边框、无内边距（网易云式半透明毛玻璃）
         ZStack {
-            // 毛玻璃底：封面模糊铺满，没有封面时用深紫渐变
-            if let cover = entry.coverImage {
+            if let card = entry.cardImage {
+                Image(uiImage: card)
+                    .resizable()
+                    .scaledToFill()
+            } else if let cover = entry.coverImage {
                 Image(uiImage: cover)
                     .resizable()
                     .scaledToFill()
-                    .blur(radius: 28)
-                    .scaleEffect(1.25)
-                Color.black.opacity(0.38)
+                    .blur(radius: 36)
+                    .scaleEffect(1.3)
+                Color(red: 0.22, green: 0.20, blue: 0.24).opacity(0.45)
+                LinearGradient(
+                    colors: [
+                        Color.white.opacity(0.22),
+                        Color.white.opacity(0.05),
+                        Color.black.opacity(0.12),
+                    ],
+                    startPoint: .topLeading,
+                    endPoint: .bottomTrailing
+                )
             } else {
                 LinearGradient(
                     colors: [
-                        Color(red: 0.20, green: 0.16, blue: 0.30),
-                        Color(red: 0.10, green: 0.09, blue: 0.16),
+                        Color(red: 0.42, green: 0.39, blue: 0.45),
+                        Color(red: 0.28, green: 0.26, blue: 0.32),
                     ],
                     startPoint: .topLeading,
                     endPoint: .bottomTrailing
                 )
             }
-            glassSheen
         }
-    }
-
-    /// 液态玻璃层：半透明填充 + 左上镜面高光 + 上亮下暗描边
-    private var glassSheen: some View {
-        ZStack {
-            RoundedRectangle(cornerRadius: 28, style: .continuous)
-                .fill(Color.white.opacity(0.10))
-            RoundedRectangle(cornerRadius: 28, style: .continuous)
-                .fill(
-                    LinearGradient(
-                        colors: [
-                            Color.white.opacity(0.32),
-                            Color.white.opacity(0.05),
-                            Color.clear,
-                        ],
-                        startPoint: .topLeading,
-                        endPoint: UnitPoint(x: 0.55, y: 0.75)
-                    )
-                )
-            RoundedRectangle(cornerRadius: 28, style: .continuous)
-                .strokeBorder(
-                    LinearGradient(
-                        colors: [
-                            Color.white.opacity(0.70),
-                            Color.white.opacity(0.18),
-                            Color.white.opacity(0.35),
-                        ],
-                        startPoint: .top,
-                        endPoint: .bottom
-                    ),
-                    lineWidth: 1.5
-                )
-                .padding(1)
-        }
-        .padding(6)
-        .allowsHitTesting(false)
     }
 
     @ViewBuilder
@@ -198,7 +174,6 @@ struct NowPlayingWidgetView: View {
                     .scaledToFill()
                     .frame(width: geo.size.width, height: geo.size.height)
                     .clipped()
-                glassSheen
                 if family == .systemMedium || family == .systemLarge {
                     // 按钮中心与主 App 渲染坐标对齐（卡片 1072×500）
                     let fractions: [(action: String, x: CGFloat)] = [
@@ -273,28 +248,23 @@ struct NowPlayingWidgetView: View {
     }
 
     private var controls: some View {
-        HStack(spacing: 18) {
-            controlLink("previous", systemName: "backward.fill", size: 17)
+        HStack(spacing: 26) {
+            controlLink("previous", systemName: "backward.fill", size: 19)
             Link(destination: URL(string: "nikimusic://toggle")!) {
                 Image(systemName: entry.isPlaying ? "pause.fill" : "play.fill")
-                    .font(.system(size: 16, weight: .semibold))
-                    .foregroundStyle(.black)
+                    .font(.system(size: 26, weight: .semibold))
+                    .foregroundStyle(.white)
                     .frame(width: 40, height: 40)
-                    .background(
-                        Circle()
-                            .fill(Color.white.opacity(0.88))
-                            .overlay(Circle().strokeBorder(Color.white.opacity(0.6), lineWidth: 1))
-                            .shadow(color: .black.opacity(0.3), radius: 6, y: 3)
-                    )
+                    .contentShape(Rectangle())
             }
-            controlLink("next", systemName: "forward.fill", size: 17)
+            controlLink("next", systemName: "forward.fill", size: 19)
             Link(destination: URL(string: "nikimusic://like")!) {
                 Image(systemName: entry.liked ? "heart.fill" : "heart")
-                    .font(.system(size: 17, weight: .semibold))
+                    .font(.system(size: 20, weight: .semibold))
                     .foregroundStyle(entry.liked
                         ? Color(red: 1.0, green: 0.23, blue: 0.35)
                         : Color.white.opacity(0.9))
-                    .frame(width: 36, height: 36)
+                    .frame(width: 38, height: 38)
                     .contentShape(Rectangle())
             }
         }
@@ -306,11 +276,6 @@ struct NowPlayingWidgetView: View {
                 .font(.system(size: size, weight: .semibold))
                 .foregroundStyle(.white)
                 .frame(width: 38, height: 38)
-                .background(
-                    Circle()
-                        .fill(Color.white.opacity(0.18))
-                        .overlay(Circle().strokeBorder(Color.white.opacity(0.45), lineWidth: 1))
-                )
                 .contentShape(Rectangle())
         }
     }
@@ -342,6 +307,7 @@ struct NikiMusicNowPlayingWidget: Widget {
         .configurationDisplayName("Niki Music 正在播放")
         .description("显示正在播放的歌曲，点击打开 App")
         .supportedFamilies([.systemSmall, .systemMedium, .systemLarge])
+        .contentMarginsDisabled()
     }
 }
 
