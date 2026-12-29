@@ -1,29 +1,85 @@
-# 纯净浏览器 CleanBrowser
+# Beans Music
 
-一个极简 iOS 浏览器：无广告、无推送、不收集任何数据。SwiftUI + WKWebView。
+Beans Music is an open-source SwiftUI music player for iOS 15 and later. It brings several music platforms, local playlists, lyrics, downloads, and a highly configurable player into one native app.
 
-## 功能
-- 地址栏（输入网址或关键词搜索，默认 DuckDuckGo）
-- 前进 / 后退 / 刷新 / 停止，左右滑手势返回
-- 广告与追踪域名拦截（WKContentRuleList + 导航层拦截，可开关）
-- 无痕模式（非持久化数据存储，关掉即清）
-- 桌面版 / 手机版 UA 切换
-- 一键清除缓存、Cookie 和网站数据
-- 书签收藏（本地存储）
-- target=_blank 链接当前页打开
+This repository contains the public iOS client.
 
-## 限制
-- iOS 所有浏览器都是 WebKit 内核，本 App 与 Safari 内核相同，区别在外壳与功能
-- 装不了 Chrome 插件
-- 视频后台播放受系统限制
+## Highlights
 
-## 编译
-GitHub Actions macOS runner 自动编译未签名 IPA：
-XcodeGen 生成工程 → xcodebuild（CODE_SIGNING_ALLOWED=NO）→ Payload 打包成 IPA → 发布到 Releases。
+- NetEase Cloud Music, QQ Music, and Kugou Music browsing and search
+- Account login, synced playlists, favorites, rankings, artists, albums, and recent plays
+- Playback queue, shuffle, repeat, playback speed, sleep timer, background playback, and lock-screen controls
+- Lyrics with translation, appearance controls, scrolling, and interactive seeking
+- Multiple player layouts, Liquid Glass styling on supported systems, themes, wallpapers, and equalizer controls
+- Local playlists, offline files, importable music sources, and native share/export flows
+- Chinese and English localization
 
-## 签名安装
-1. 下载 Release 里的 CleanBrowser.ipa
-2. LCsign 导入 IPA
-3. Bundle ID 改成自己证书 App ID 的后段（注意：与已装工具同 Bundle ID 会覆盖对方）
-4. Entitlements 留空，不要导入任何文件
-5. 签名安装
+## Project Layout
+
+```
+Beans/
+  BeansApp.swift              Application entry point
+  RootView.swift              Tab navigation and mini player
+  DiscoverView.swift          Home, recommendations, and rankings
+  SearchView.swift            Platform search and result navigation
+  LibraryView.swift           Synced and local music libraries
+  ProfileView.swift           Account, appearance, backup, and settings
+  PlayerView.swift            Full player and lyrics experience
+  PlayerManager.swift         Queue, playback, history, and recovery
+  NetEaseAPI.swift            NetEase integration
+  QQMusicAPI.swift            QQ Music integration
+  KugouMusicAPI.swift         Kugou integration
+  UnblockService.swift        User-configured source resolution
+  DownloadManager.swift       Audio download and export
+  Theme.swift                 Theme and wallpaper state
+  Models.swift                Shared models and enums
+```
+
+## Build
+
+Requirements:
+
+- macOS
+- Xcode 26 or later
+- XcodeGen
+
+Generate the project and build an unsigned app:
+
+```bash
+brew install xcodegen
+xcodegen generate
+xcodebuild \
+  -project Beans.xcodeproj \
+  -scheme Beans \
+  -configuration Release \
+  -sdk iphoneos \
+  -derivedDataPath build \
+  CODE_SIGNING_ALLOWED=NO \
+  CODE_SIGNING_REQUIRED=NO \
+  CODE_SIGN_IDENTITY="" \
+  build
+```
+
+The GitHub Actions workflow can build an unsigned IPA on demand. The workflow is configured for test builds by default and does not create a release unless explicitly enabled.
+
+## Development Notes
+
+- The project uses SwiftUI and keeps platform-specific networking inside the corresponding API files.
+- User-configured music sources are stored locally and are not bundled with this repository.
+- Do not commit credentials, cookies, API keys, personal files, build artifacts, or local configuration.
+- Keep changes focused and verify `git diff --check` before opening a pull request.
+
+## License
+
+This project is distributed under the MIT License. See [LICENSE](LICENSE).
+
+Music, trademarks, and platform services belong to their respective owners. Use the app responsibly and follow each platform's terms of service.
+## Star History
+
+<a href="https://www.star-history.com/?repos=jiajia2222%2FMoumusic&type=date&legend=top-left">
+ <picture>
+   <source media="(prefers-color-scheme: dark)" srcset="https://api.star-history.com/chart?repos=jiajia2222/Moumusic&type=date&theme=dark&legend=top-left" />
+   <source media="(prefers-color-scheme: light)" srcset="https://api.star-history.com/chart?repos=jiajia2222/Moumusic&type=date&legend=top-left" />
+   <img alt="Star History Chart" src="https://api.star-history.com/chart?repos=jiajia2222/Moumusic&type=date&legend=top-left" />
+ </picture>
+</a>
