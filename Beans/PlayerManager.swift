@@ -49,6 +49,7 @@ final class PlaybackClock: ObservableObject {
 }
 
 final class PlayerManager: NSObject, ObservableObject {
+    static let shared = PlayerManager()
     @Published var queue: [Song] = []
     @Published var currentIndex = 0
     @Published var isPlaying = false

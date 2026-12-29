@@ -15,7 +15,7 @@ import WidgetKit
 /// 同时写一份 App Group UserDefaults 兜底：签名保留 App Group 时
 /// 小组件走原生视图（更清晰），两边按更新时间取新。
 struct WidgetSettings {
-    enum Style: String { case blurredCover, clearCover, solidDark, solidLight }
+    enum Style: String { case transparentGlass, blurredCover, clearCover, solidDark, solidLight }
     var style: Style
     var overlayAlpha: Double
     var blurRadius: Double
@@ -23,6 +23,10 @@ struct WidgetSettings {
     var showPlayButton: Bool
     var showLikeButton: Bool
     var showArtist: Bool
+    var shotOffsetX: Double
+    var shotOffsetY: Double
+    var shotScale: Double
+    var screenshotVersion: Double
     static func load() -> WidgetSettings {
         let d = UserDefaults.standard
         return WidgetSettings(
@@ -32,10 +36,14 @@ struct WidgetSettings {
             showSkipButtons: d.object(forKey: "widget.showSkip") == nil ? true : d.bool(forKey: "widget.showSkip"),
             showPlayButton: d.object(forKey: "widget.showPlay") == nil ? true : d.bool(forKey: "widget.showPlay"),
             showLikeButton: d.object(forKey: "widget.showLike") == nil ? true : d.bool(forKey: "widget.showLike"),
-            showArtist: d.object(forKey: "widget.showArtist") == nil ? true : d.bool(forKey: "widget.showArtist"))
+            showArtist: d.object(forKey: "widget.showArtist") == nil ? true : d.bool(forKey: "widget.showArtist"),
+            shotOffsetX: d.double(forKey: "widget.shotOffsetX"),
+            shotOffsetY: d.object(forKey: "widget.shotOffsetY") == nil ? 0.095 : d.double(forKey: "widget.shotOffsetY"),
+            shotScale: d.object(forKey: "widget.shotScale") == nil ? 1 : d.double(forKey: "widget.shotScale"),
+            screenshotVersion: d.double(forKey: "widget.screenshotVersion"))
     }
-    var signature: String { "\(style.rawValue)|\(overlayAlpha)|\(blurRadius)|\(showSkipButtons)|\(showPlayButton)|\(showLikeButton)|\(showArtist)" }
-    var isLight: Bool { style == .solidLight }
+    var signature: String { "\(style.rawValue)|\(overlayAlpha)|\(blurRadius)|\(showSkipButtons)|\(showPlayButton)|\(showLikeButton)|\(showArtist)|\(shotOffsetX)|\(shotOffsetY)|\(shotScale)|\(screenshotVersion)" }
+    var isLight: Bool { style == .solidLight || style == .transparentGlass }
 }
 
 final class WidgetBridge {
@@ -58,6 +66,23 @@ final class WidgetBridge {
     private var refreshWork: DispatchWorkItem?
 
     private init() {}
+
+    static var screenshotURL: URL {
+        FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0]
+            .appendingPathComponent("widget-desktop-screenshot.jpg")
+    }
+    static func saveScreenshot(_ image: UIImage) {
+        if let data = image.jpegData(compressionQuality: 0.92) {
+            try? data.write(to: screenshotURL, options: .atomic)
+        }
+        UserDefaults.standard.set(Date().timeIntervalSince1970, forKey: "widget.screenshotVersion")
+        UserDefaults.standard.set("transparentGlass", forKey: "widget.style")
+        shared.forceRefresh()
+    }
+    static func loadScreenshot() -> UIImage? {
+        guard let data = try? Data(contentsOf: screenshotURL) else { return nil }
+        return UIImage(data: data)
+    }
 
     /// 正在播放变化时调用（切歌 / 播放暂停）。相同状态去重，避免反复写相册。
     func update(song: Song, isPlaying: Bool) {
@@ -198,6 +223,24 @@ final class WidgetBridge {
             // 无边框、无内卡片、无内边距（网易云式）
             let settings = WidgetSettings.load()
             switch settings.style {
+            case .transparentGlass:
+                if let shot = Self.loadScreenshot(), let cgShot = shot.cgImage {
+                    // 按桌面截图对位裁切小组件所在区域，再轻模糊+白罩=透明液态玻璃
+                    let w = CGFloat(cgShot.width), h = CGFloat(cgShot.height)
+                    let cropW = w * 0.878 / CGFloat(max(settings.shotScale, 0.5))
+                    let cropH = cropW * (size.height / size.width)
+                    let cropX = min(max(w * 0.061 + CGFloat(settings.shotOffsetX) * w, 0), max(w - cropW, 0))
+                    let cropY = min(max(h * CGFloat(settings.shotOffsetY), 0), max(h - cropH, 0))
+                    if let cropped = cgShot.cropping(to: CGRect(x: cropX, y: cropY, width: cropW, height: cropH)) {
+                        let img = UIImage(cgImage: cropped)
+                        let bg = Self.blurred(img, radius: CGFloat(settings.blurRadius) * 0.35) ?? img
+                        bg.draw(in: rect.insetBy(dx: -40, dy: -40))
+                    } else {
+                        UIColor(white: 0.92, alpha: 1).setFill(); cg.fill(rect)
+                    }
+                } else {
+                    UIColor(white: 0.92, alpha: 1).setFill(); cg.fill(rect)
+                }
             case .blurredCover, .clearCover:
                 if let cover {
                     let bg = settings.style == .blurredCover

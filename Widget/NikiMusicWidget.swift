@@ -1,3 +1,4 @@
+import AppIntents
 import Photos
 import SwiftUI
 import WidgetKit
@@ -176,25 +177,26 @@ struct NowPlayingWidgetView: View {
                     .clipped()
                 if family == .systemMedium || family == .systemLarge {
                     // 按钮中心与主 App 渲染坐标对齐（卡片 1072×500）
-                    let fractions: [(action: String, x: CGFloat)] = [
-                        (action: "previous", x: 460.0 / 1072.0),
-                        (action: "toggle", x: 610.0 / 1072.0),
-                        (action: "next", x: 760.0 / 1072.0),
-                        (action: "like", x: 910.0 / 1072.0),
-                    ]
-                    ForEach(fractions, id: \.action) { item in
-                        Link(destination: URL(string: "nikimusic://\(item.action)")!) {
-                            Color.clear
-                                .frame(width: geo.size.width * 0.14,
-                                       height: geo.size.height * 0.30)
-                                .contentShape(Rectangle())
-                        }
-                        .position(x: geo.size.width * item.x,
-                                  y: geo.size.height * (392.0 / 500.0))
+                    // 后台执行按钮（不跳 App），位置与卡片图图标对齐
+                    Group {
+                        intentButton(PreviousTrackIntent(), geo: geo, x: 460.0 / 1072.0)
+                        intentButton(TogglePlayIntent(), geo: geo, x: 610.0 / 1072.0)
+                        intentButton(NextTrackIntent(), geo: geo, x: 760.0 / 1072.0)
+                        intentButton(LikeTrackIntent(), geo: geo, x: 910.0 / 1072.0)
                     }
                 }
             }
         }
+    }
+
+    private func intentButton<I: AppIntent>(_ intent: I, geo: GeometryProxy, x: CGFloat) -> some View {
+        Button(intent: intent) {
+            Color.clear
+                .frame(width: geo.size.width * 0.14, height: geo.size.height * 0.30)
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .position(x: geo.size.width * x, y: geo.size.height * (392.0 / 500.0))
     }
 
     // MARK: - 原生视图（App Group 可用时，网易云中号样式）
@@ -249,16 +251,22 @@ struct NowPlayingWidgetView: View {
 
     private var controls: some View {
         HStack(spacing: 26) {
-            controlLink("previous", systemName: "backward.fill", size: 19)
-            Link(destination: URL(string: "nikimusic://toggle")!) {
+            Button(intent: PreviousTrackIntent()) {
+                Image(systemName: "backward.fill").font(.system(size: 19, weight: .semibold))
+                    .foregroundStyle(.white).frame(width: 38, height: 38).contentShape(Rectangle())
+            }.buttonStyle(.plain)
+            Button(intent: TogglePlayIntent()) {
                 Image(systemName: entry.isPlaying ? "pause.fill" : "play.fill")
                     .font(.system(size: 26, weight: .semibold))
                     .foregroundStyle(.white)
                     .frame(width: 40, height: 40)
                     .contentShape(Rectangle())
-            }
-            controlLink("next", systemName: "forward.fill", size: 19)
-            Link(destination: URL(string: "nikimusic://like")!) {
+            }.buttonStyle(.plain)
+            Button(intent: NextTrackIntent()) {
+                Image(systemName: "forward.fill").font(.system(size: 19, weight: .semibold))
+                    .foregroundStyle(.white).frame(width: 38, height: 38).contentShape(Rectangle())
+            }.buttonStyle(.plain)
+            Button(intent: LikeTrackIntent()) {
                 Image(systemName: entry.liked ? "heart.fill" : "heart")
                     .font(.system(size: 20, weight: .semibold))
                     .foregroundStyle(entry.liked

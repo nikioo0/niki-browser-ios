@@ -1202,6 +1202,11 @@ struct SettingsView: View {
     @AppStorage("widget.showPlay") private var widgetShowPlay = true
     @AppStorage("widget.showLike") private var widgetShowLike = true
     @AppStorage("widget.showArtist") private var widgetShowArtist = true
+    @AppStorage("widget.shotOffsetX") private var widgetShotOffsetX = 0.0
+    @AppStorage("widget.shotOffsetY") private var widgetShotOffsetY = 0.095
+    @AppStorage("widget.shotScale") private var widgetShotScale = 1.0
+    @State private var widgetScreenshotItem: PhotosPickerItem?
+    @State private var widgetHasScreenshot = WidgetBridge.loadScreenshot() != nil
     @AppStorage("beans.themeMode") private var themeModeRaw = BeansThemeMode.system.rawValue
     @AppStorage("beans.language") private var languageRaw = AppLanguage.chinese.rawValue
     @AppStorage("beans.homeWallpaperBlur") private var homeWallpaperBlur = 0.0
@@ -1530,6 +1535,7 @@ struct SettingsView: View {
                 Spacer()
             }
             Picker("背景样式", selection: $widgetStyle) {
+                Text("透明液态玻璃（桌面截图对位）").tag("transparentGlass")
                 Text("毛玻璃封面").tag("blurredCover")
                 Text("清晰封面").tag("clearCover")
                 Text("深色纯色").tag("solidDark")
@@ -1543,6 +1549,26 @@ struct SettingsView: View {
                 VStack(alignment: .leading, spacing: 4) {
                     Text("模糊程度 \(Int(widgetBlurRadius))").font(BeansFont.appFont(12)).foregroundStyle(Color.beansLabel)
                     Slider(value: $widgetBlurRadius, in: 0...120, step: 1)
+                }
+            }
+            if widgetStyle == "transparentGlass" {
+                PhotosPicker(selection: $widgetScreenshotItem, matching: .images) {
+                    Label(widgetHasScreenshot ? "更换桌面截图" : "上传桌面截图", systemImage: "photo.on.rectangle")
+                        .font(BeansFont.appFont(13, .semibold)).foregroundStyle(Color.beansAmber)
+                }
+                Text("先把小组件放到桌面截图（截全屏），上传后自动裁对位；对不准拖下面滑杆。")
+                    .font(BeansFont.appFont(10)).foregroundStyle(Color.beansComment)
+                VStack(alignment: .leading, spacing: 4) {
+                    Text("垂直位置 \(Int(widgetShotOffsetY * 1000) / 10)%").font(BeansFont.appFont(12)).foregroundStyle(Color.beansLabel)
+                    Slider(value: $widgetShotOffsetY, in: 0...0.75, step: 0.002)
+                }
+                VStack(alignment: .leading, spacing: 4) {
+                    Text("水平微调 \(Int(widgetShotOffsetX * 1000) / 10)%").font(BeansFont.appFont(12)).foregroundStyle(Color.beansLabel)
+                    Slider(value: $widgetShotOffsetX, in: -0.05...0.05, step: 0.001)
+                }
+                VStack(alignment: .leading, spacing: 4) {
+                    Text("缩放 \(String(format: "%.2f", widgetShotScale))").font(BeansFont.appFont(12)).foregroundStyle(Color.beansLabel)
+                    Slider(value: $widgetShotScale, in: 0.8...1.25, step: 0.01)
                 }
             }
             Toggle("显示上一首 / 下一首", isOn: $widgetShowSkip)
@@ -1561,6 +1587,22 @@ struct SettingsView: View {
         .onChange(of: widgetShowPlay) { _ in WidgetBridge.shared.forceRefresh() }
         .onChange(of: widgetShowLike) { _ in WidgetBridge.shared.forceRefresh() }
         .onChange(of: widgetShowArtist) { _ in WidgetBridge.shared.forceRefresh() }
+        .onChange(of: widgetShotOffsetX) { _ in WidgetBridge.shared.forceRefresh() }
+        .onChange(of: widgetShotOffsetY) { _ in WidgetBridge.shared.forceRefresh() }
+        .onChange(of: widgetShotScale) { _ in WidgetBridge.shared.forceRefresh() }
+        .onChange(of: widgetScreenshotItem) { item in
+            guard let item else { return }
+            Task {
+                if let data = try? await item.loadTransferable(type: Data.self),
+                   let image = UIImage(data: data) {
+                    await MainActor.run {
+                        WidgetBridge.saveScreenshot(image)
+                        widgetHasScreenshot = true
+                        BeansHaptics.success()
+                    }
+                }
+            }
+        }
     }
 
     var body: some View {
