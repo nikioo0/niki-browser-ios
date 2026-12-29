@@ -32,6 +32,8 @@ targets:
         TARGETED_DEVICE_FAMILY: "1"
         SWIFT_OBJC_BRIDGING_HEADER: Beans/Beans-Bridging-Header.h
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        CODE_SIGNING_ALLOWED: "NO"
+        CODE_SIGNING_REQUIRED: "NO"
     info:
       path: Beans/Info.plist
       properties:
@@ -71,11 +73,14 @@ targets:
         MARKETING_VERSION: "1.6.5.1"
         CURRENT_PROJECT_VERSION: "39"
         TARGETED_DEVICE_FAMILY: "1"
-        SKIP_INSTALL: true
+        SKIP_INSTALL: "YES"
+        CODE_SIGNING_ALLOWED: "NO"
+        CODE_SIGNING_REQUIRED: "NO"
     info:
       path: Widget/Info.plist
       properties:
         CFBundleDisplayName: Niki Music
+        CFBundleName: NikiMusicWidget
         CFBundleShortVersionString: $(MARKETING_VERSION)
         CFBundleVersion: $(CURRENT_PROJECT_VERSION)
         NSPhotoLibraryUsageDescription: 用于读取专用相簿中的正在播放卡片并显示在桌面小组件上
@@ -87,7 +92,6 @@ schemes:
     build:
       targets:
         Beans: all
-        NikiMusicWidget: all
     run:
       config: Debug
     archive:

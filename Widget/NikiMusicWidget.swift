@@ -151,20 +151,20 @@ struct NowPlayingWidgetView: View {
                     .clipped()
                 if family == .systemMedium || family == .systemLarge {
                     // 按钮中心与主 App 渲染坐标对齐（卡片 1072×500）
-                    let fractions: [(String, CGFloat)] = [
-                        ("previous", 460.0 / 1072.0),
-                        ("toggle", 610.0 / 1072.0),
-                        ("next", 760.0 / 1072.0),
-                        ("like", 910.0 / 1072.0),
+                    let fractions: [(action: String, x: CGFloat)] = [
+                        (action: "previous", x: 460.0 / 1072.0),
+                        (action: "toggle", x: 610.0 / 1072.0),
+                        (action: "next", x: 760.0 / 1072.0),
+                        (action: "like", x: 910.0 / 1072.0),
                     ]
-                    ForEach(fractions, id: \.0) { action, xFraction in
-                        Link(destination: URL(string: "nikimusic://\(action)")!) {
+                    ForEach(fractions, id: \.action) { item in
+                        Link(destination: URL(string: "nikimusic://\(item.action)")!) {
                             Color.clear
                                 .frame(width: geo.size.width * 0.14,
                                        height: geo.size.height * 0.30)
                                 .contentShape(Rectangle())
                         }
-                        .position(x: geo.size.width * xFraction,
+                        .position(x: geo.size.width * item.x,
                                   y: geo.size.height * (392.0 / 500.0))
                     }
                 }

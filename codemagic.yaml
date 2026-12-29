@@ -20,7 +20,7 @@ workflows:
       - name: Build unsigned app
         script: |
           set -o pipefail
-          xcodebuild -project Beans.xcodeproj -scheme Beans -configuration Release -sdk iphoneos -derivedDataPath build CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" build 2>&1 | tee build.log
+          xcodebuild -project Beans.xcodeproj -scheme Beans -configuration Release -sdk iphoneos -derivedDataPath build CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" build 2>&1 | tee build.log || { grep -E "error:|BUILD FAILED" build.log | head -100 | tee build-errors.txt; exit 65; }
       - name: Package IPA
         script: |
           APP_PATH=$(find build/Build/Products/Release-iphoneos -maxdepth 1 -name "*.app" | head -1)
@@ -38,3 +38,4 @@ workflows:
       - BeansMusic.ipa
       - BeansMusic.ipa.sha256
       - build.log
+      - build-errors.txt
