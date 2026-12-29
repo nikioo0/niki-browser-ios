@@ -1,3 +1,4 @@
+import CoreImage
 import Foundation
 import Photos
 import UIKit
@@ -147,9 +148,11 @@ final class WidgetBridge {
             let cg = ctx.cgContext
             let rect = CGRect(origin: .zero, size: size)
 
-            // 背景：封面铺满 + 深色罩 + 玻璃高光，营造液态玻璃质感
+            // 背景：封面高斯模糊铺满（毛玻璃底）+ 深色罩
             if let cover {
-                cover.draw(in: Self.aspectFillRect(imageSize: cover.size, in: rect))
+                let bg = Self.blurred(cover, radius: 42) ?? cover
+                // 模糊会收缩边缘，放大一圈再画
+                bg.draw(in: Self.aspectFillRect(imageSize: bg.size, in: rect.insetBy(dx: -60, dy: -60)))
             } else {
                 UIColor(red: 0.16, green: 0.13, blue: 0.22, alpha: 1).setFill()
                 cg.fill(rect)
@@ -173,14 +176,51 @@ final class WidgetBridge {
                     options: []
                 )
             }
-            // 玻璃面板描边
+            // 液态玻璃面板：半透明填充 + 顶部镜面高光 + 渐变描边 + 内阴影
             let panel = rect.insetBy(dx: 14, dy: 14)
             let panelPath = UIBezierPath(roundedRect: panel, cornerRadius: 56)
-            UIColor.white.withAlphaComponent(0.10).setFill()
+            UIColor.white.withAlphaComponent(0.14).setFill()
             panelPath.fill()
-            UIColor.white.withAlphaComponent(0.38).setStroke()
-            panelPath.lineWidth = 2
+            cg.saveGState()
+            panelPath.addClip()
+            // 上半部镜面反光，下半部透出模糊封面
+            let sheen = CGGradient(
+                colorsSpace: CGColorSpaceCreateDeviceRGB(),
+                colors: [
+                    UIColor.white.withAlphaComponent(0.34).cgColor,
+                    UIColor.white.withAlphaComponent(0.06).cgColor,
+                    UIColor.white.withAlphaComponent(0.0).cgColor,
+                ] as CFArray,
+                locations: [0, 0.38, 0.62]
+            )
+            if let sheen {
+                cg.drawLinearGradient(sheen, start: CGPoint(x: panel.minX, y: panel.minY),
+                                      end: CGPoint(x: panel.maxX * 0.55, y: panel.maxY),
+                                      options: [])
+            }
+            // 底部内阴影，做出玻璃厚度
+            let innerShade = CGGradient(
+                colorsSpace: CGColorSpaceCreateDeviceRGB(),
+                colors: [
+                    UIColor.black.withAlphaComponent(0.0).cgColor,
+                    UIColor.black.withAlphaComponent(0.22).cgColor,
+                ] as CFArray,
+                locations: [0.72, 1]
+            )
+            if let innerShade {
+                cg.drawLinearGradient(innerShade, start: CGPoint(x: 0, y: panel.minY),
+                                      end: CGPoint(x: 0, y: panel.maxY), options: [])
+            }
+            cg.restoreGState()
+            // 描边：上亮下暗的渐变（用两段描边近似）
+            UIColor.white.withAlphaComponent(0.65).setStroke()
+            panelPath.lineWidth = 2.5
             panelPath.stroke()
+            let rimPath = UIBezierPath(
+                roundedRect: panel.insetBy(dx: 3, dy: 3), cornerRadius: 53)
+            UIColor.white.withAlphaComponent(0.18).setStroke()
+            rimPath.lineWidth = 1.5
+            rimPath.stroke()
 
             // 左：黑胶唱片（黑盘 + 封面圆标 + 中心孔）
             let vinylCenter = CGPoint(x: 208, y: size.height / 2)
@@ -255,11 +295,37 @@ final class WidgetBridge {
             for (index, name) in symbols.enumerated() {
                 let center = CGPoint(x: buttonCentersX[index], y: buttonCenterY)
                 let isPlayButton = index == 1
-                if isPlayButton {
-                    UIColor.white.withAlphaComponent(0.92).setFill()
-                    cg.fillEllipse(in: CGRect(x: center.x - 52, y: center.y - 52,
-                                              width: 104, height: 104))
+                // 玻璃按钮：半透明圆 + 高光描边；播放键更实
+                let btnR: CGFloat = isPlayButton ? 54 : 46
+                let btnRect = CGRect(x: center.x - btnR, y: center.y - btnR,
+                                     width: btnR * 2, height: btnR * 2)
+                cg.saveGState()
+                cg.setShadow(offset: CGSize(width: 0, height: 6), blur: 16,
+                             color: UIColor.black.withAlphaComponent(0.35).cgColor)
+                UIColor.white.withAlphaComponent(isPlayButton ? 0.88 : 0.20).setFill()
+                cg.fillEllipse(in: btnRect)
+                cg.restoreGState()
+                cg.saveGState()
+                cg.addEllipse(in: btnRect)
+                cg.clip()
+                let btnSheen = CGGradient(
+                    colorsSpace: CGColorSpaceCreateDeviceRGB(),
+                    colors: [
+                        UIColor.white.withAlphaComponent(isPlayButton ? 0.55 : 0.42).cgColor,
+                        UIColor.white.withAlphaComponent(0.0).cgColor,
+                    ] as CFArray,
+                    locations: [0, 0.55]
+                )
+                if let btnSheen {
+                    cg.drawLinearGradient(btnSheen,
+                                          start: CGPoint(x: btnRect.minX, y: btnRect.minY),
+                                          end: CGPoint(x: btnRect.maxX, y: btnRect.maxY),
+                                          options: [])
                 }
+                cg.restoreGState()
+                UIColor.white.withAlphaComponent(0.55).setStroke()
+                cg.setLineWidth(2)
+                cg.strokeEllipse(in: btnRect.insetBy(dx: 1, dy: 1))
                 let config = UIImage.SymbolConfiguration(
                     pointSize: isPlayButton ? 46 : 42, weight: .semibold)
                 guard let symbol = UIImage(systemName: name, withConfiguration: config) else { continue }
@@ -281,6 +347,17 @@ final class WidgetBridge {
                 tinted.draw(in: drawRect)
             }
         }
+    }
+
+    private static func blurred(_ image: UIImage, radius: CGFloat) -> UIImage? {
+        guard let ci = CIImage(image: image),
+              let filter = CIFilter(name: "CIGaussianBlur") else { return nil }
+        filter.setValue(ci, forKey: kCIInputImageKey)
+        filter.setValue(radius, forKey: kCIInputRadiusKey)
+        guard let output = filter.outputImage else { return nil }
+        let context = CIContext(options: nil)
+        guard let cgImage = context.createCGImage(output, from: ci.extent) else { return nil }
+        return UIImage(cgImage: cgImage)
     }
 
     private static func aspectFillRect(imageSize: CGSize, in rect: CGRect) -> CGRect {

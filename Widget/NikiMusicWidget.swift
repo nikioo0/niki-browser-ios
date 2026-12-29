@@ -118,14 +118,63 @@ struct NowPlayingWidgetView: View {
     }
 
     private var background: some View {
-        LinearGradient(
-            colors: [
-                Color(red: 0.20, green: 0.16, blue: 0.30),
-                Color(red: 0.10, green: 0.09, blue: 0.16),
-            ],
-            startPoint: .topLeading,
-            endPoint: .bottomTrailing
-        )
+        ZStack {
+            // 毛玻璃底：封面模糊铺满，没有封面时用深紫渐变
+            if let cover = entry.coverImage {
+                Image(uiImage: cover)
+                    .resizable()
+                    .scaledToFill()
+                    .blur(radius: 28)
+                    .scaleEffect(1.25)
+                Color.black.opacity(0.38)
+            } else {
+                LinearGradient(
+                    colors: [
+                        Color(red: 0.20, green: 0.16, blue: 0.30),
+                        Color(red: 0.10, green: 0.09, blue: 0.16),
+                    ],
+                    startPoint: .topLeading,
+                    endPoint: .bottomTrailing
+                )
+            }
+            glassSheen
+        }
+    }
+
+    /// 液态玻璃层：半透明填充 + 左上镜面高光 + 上亮下暗描边
+    private var glassSheen: some View {
+        ZStack {
+            RoundedRectangle(cornerRadius: 28, style: .continuous)
+                .fill(Color.white.opacity(0.10))
+            RoundedRectangle(cornerRadius: 28, style: .continuous)
+                .fill(
+                    LinearGradient(
+                        colors: [
+                            Color.white.opacity(0.32),
+                            Color.white.opacity(0.05),
+                            Color.clear,
+                        ],
+                        startPoint: .topLeading,
+                        endPoint: UnitPoint(x: 0.55, y: 0.75)
+                    )
+                )
+            RoundedRectangle(cornerRadius: 28, style: .continuous)
+                .strokeBorder(
+                    LinearGradient(
+                        colors: [
+                            Color.white.opacity(0.70),
+                            Color.white.opacity(0.18),
+                            Color.white.opacity(0.35),
+                        ],
+                        startPoint: .top,
+                        endPoint: .bottom
+                    ),
+                    lineWidth: 1.5
+                )
+                .padding(1)
+        }
+        .padding(6)
+        .allowsHitTesting(false)
     }
 
     @ViewBuilder
@@ -149,6 +198,7 @@ struct NowPlayingWidgetView: View {
                     .scaledToFill()
                     .frame(width: geo.size.width, height: geo.size.height)
                     .clipped()
+                glassSheen
                 if family == .systemMedium || family == .systemLarge {
                     // 按钮中心与主 App 渲染坐标对齐（卡片 1072×500）
                     let fractions: [(action: String, x: CGFloat)] = [
@@ -230,7 +280,12 @@ struct NowPlayingWidgetView: View {
                     .font(.system(size: 16, weight: .semibold))
                     .foregroundStyle(.black)
                     .frame(width: 40, height: 40)
-                    .background(Circle().fill(Color.white.opacity(0.92)))
+                    .background(
+                        Circle()
+                            .fill(Color.white.opacity(0.88))
+                            .overlay(Circle().strokeBorder(Color.white.opacity(0.6), lineWidth: 1))
+                            .shadow(color: .black.opacity(0.3), radius: 6, y: 3)
+                    )
             }
             controlLink("next", systemName: "forward.fill", size: 17)
             Link(destination: URL(string: "nikimusic://like")!) {
@@ -250,7 +305,12 @@ struct NowPlayingWidgetView: View {
             Image(systemName: systemName)
                 .font(.system(size: size, weight: .semibold))
                 .foregroundStyle(.white)
-                .frame(width: 36, height: 36)
+                .frame(width: 38, height: 38)
+                .background(
+                    Circle()
+                        .fill(Color.white.opacity(0.18))
+                        .overlay(Circle().strokeBorder(Color.white.opacity(0.45), lineWidth: 1))
+                )
                 .contentShape(Rectangle())
         }
     }

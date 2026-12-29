@@ -11,22 +11,29 @@ workflows:
           git clone --depth 1 https://github.com/XIaodou0416/Beans-Music.git /tmp/beans-upstream
           rm -rf Beans/Assets.xcassets
           cp -R /tmp/beans-upstream/Beans/Assets.xcassets Beans/
-          # Bypass actool app icon entirely: CompileAssetCatalogVariant kept
-          # failing with "app icon set ... did not have any applicable content".
-          # Remove the icon set from the catalog and ship loose PNGs referenced
-          # by CFBundleIconFiles / CFBundleIcons in Info.plist instead.
-          rm -rf Beans/Assets.xcassets/AppIcon.appiconset
+          # Proper actool app icon: loose CFBundleIconFiles PNGs are ignored
+          # by modern iOS (icon showed blank). Earlier actool failures came
+          # from a palette/colormap PNG. AppIcon.png.b64 is now flattened
+          # 1024x1024 RGB (no alpha, no ICC); install it into the icon set
+          # with the single-size universal Contents.json.
+          mkdir -p Beans/Assets.xcassets/AppIcon.appiconset
+          base64 -D AppIcon.png.b64 > Beans/Assets.xcassets/AppIcon.appiconset/AppIcon.png
+          cat > Beans/Assets.xcassets/AppIcon.appiconset/Contents.json <<'JSON'
+          {
+            "images": [
+              {
+                "filename": "AppIcon.png",
+                "idiom": "universal",
+                "platform": "ios",
+                "size": "1024x1024"
+              }
+            ],
+            "info": { "author": "xcode", "version": 1 }
+          }
+          JSON
+          file Beans/Assets.xcassets/AppIcon.appiconset/AppIcon.png
+          sips -g pixelWidth -g pixelHeight -g hasAlpha Beans/Assets.xcassets/AppIcon.appiconset/AppIcon.png
           ls Beans/Assets.xcassets
-          base64 -D AppIcon.png.b64 > /tmp/AppIcon-1024.png
-          sips -g pixelWidth -g pixelHeight -g hasAlpha /tmp/AppIcon-1024.png
-          mkdir -p Beans/AppIcons
-          cp /tmp/AppIcon-1024.png Beans/AppIcons/AppIcon1024.png
-          for spec in "60x60@2x 120" "60x60@3x 180" "40x40@2x 80" "40x40@3x 120" "29x29@2x 58" "29x29@3x 87" "20x20@2x 40" "20x20@3x 60"; do
-            set -- $spec
-            sips -z "$2" "$2" /tmp/AppIcon-1024.png --out "Beans/AppIcons/AppIcon$1.png" >/dev/null
-          done
-          ls -lh Beans/AppIcons
-          file Beans/AppIcons/AppIcon60x60@3x.png
       - name: Install XcodeGen
         script: brew install xcodegen
       - name: Generate project
@@ -43,8 +50,8 @@ workflows:
           echo "PlugIns:"
           ls -R "$APP_PATH/PlugIns" || echo "no PlugIns dir"
           test -d "$APP_PATH/PlugIns/NikiMusicWidget.appex"
-          ls "$APP_PATH" | grep -i "^AppIcon" || echo "no loose AppIcon pngs in app root"
-          test -f "$APP_PATH/AppIcon60x60@3x.png"
+          test -f "$APP_PATH/Assets.car"
+          /usr/libexec/PlistBuddy -c "Print :CFBundleIcons:CFBundlePrimaryIcon:CFBundleIconName" "$APP_PATH/Info.plist"
           mkdir -p Payload
           cp -R "$APP_PATH" Payload/
           zip -r BeansMusic.ipa Payload
