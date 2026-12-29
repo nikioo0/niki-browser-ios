@@ -18,10 +18,10 @@ workflows:
           ICON_DIR=Beans/Assets.xcassets/AppIcon.appiconset
           cp /tmp/AppIcon-Contents.json "$ICON_DIR/Contents.json"
           cp /tmp/AppIcon-1024.png "$ICON_DIR/AppIcon.png"
-          for s in 40 58 60 80 87 120 180; do sips -z $s $s /tmp/AppIcon-1024.png --out "$ICON_DIR/AppIcon-$s.png" > /dev/null; done
-          cp "$ICON_DIR/AppIcon-120.png" "$ICON_DIR/AppIcon-120-60.png"
           ls -lh "$ICON_DIR"
           cat "$ICON_DIR/Contents.json"
+          file "$ICON_DIR/AppIcon.png"
+          sips -g pixelWidth -g pixelHeight -g hasAlpha -g dpiWidth -g dpiHeight -g format "$ICON_DIR/AppIcon.png"
       - name: Install XcodeGen
         script: brew install xcodegen
       - name: Generate project
@@ -29,7 +29,7 @@ workflows:
       - name: Build unsigned app
         script: |
           set -o pipefail
-          xcodebuild -project Beans.xcodeproj -scheme Beans -configuration Release -sdk iphoneos -derivedDataPath build CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" build 2>&1 | tee build.log || { grep -E "error:|BUILD FAILED" build.log | head -100 | tee build-errors.txt; exit 65; }
+          xcodebuild -project Beans.xcodeproj -scheme Beans -configuration Release -sdk iphoneos -derivedDataPath build CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" build 2>&1 | tee build.log || { grep -E -B2 -A4 "error:|BUILD FAILED|CompileAssetCatalog" build.log | head -200 | tee build-errors.txt; exit 65; }
       - name: Package IPA
         script: |
           APP_PATH=$(find build/Build/Products/Release-iphoneos -maxdepth 1 -name "*.app" | head -1)
