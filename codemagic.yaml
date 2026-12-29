@@ -11,29 +11,26 @@ workflows:
           git clone --depth 1 https://github.com/XIaodou0416/Beans-Music.git /tmp/beans-upstream
           rm -rf Beans/Assets.xcassets
           cp -R /tmp/beans-upstream/Beans/Assets.xcassets Beans/
-          # Proper actool app icon: loose CFBundleIconFiles PNGs are ignored
-          # by modern iOS (icon showed blank). Earlier actool failures came
-          # from a palette/colormap PNG. AppIcon.png.b64 is now flattened
-          # 1024x1024 RGB (no alpha, no ICC); install it into the icon set
-          # with the single-size universal Contents.json.
-          mkdir -p Beans/Assets.xcassets/AppIcon.appiconset
-          base64 -D AppIcon.png.b64 > Beans/Assets.xcassets/AppIcon.appiconset/AppIcon.png
-          cat > Beans/Assets.xcassets/AppIcon.appiconset/Contents.json <<'JSON'
-          {
-            "images": [
-              {
-                "filename": "AppIcon.png",
-                "idiom": "universal",
-                "platform": "ios",
-                "size": "1024x1024"
-              }
-            ],
-            "info": { "author": "xcode", "version": 1 }
-          }
+          # Classic multi-size iphone icon set. The single-size
+          # universal/ios/1024 entry (identical to upstream) is rejected
+          # by actool in this build: "AppIcon did not have any applicable
+          # content" for --target-device iphone, deployment 15.0.
+          # Generate every iphone slot explicitly so thinning always
+          # finds applicable content.
+          ICONDIR=Beans/Assets.xcassets/AppIcon.appiconset
+          rm -rf "$ICONDIR"
+          mkdir -p "$ICONDIR"
+          base64 -D AppIcon.png.b64 > /tmp/AppIcon-1024.png
+          cp /tmp/AppIcon-1024.png "$ICONDIR/AppIcon-1024.png"
+          for spec in "20@2x 40" "20@3x 60" "29@2x 58" "29@3x 87" "40@2x 80" "40@3x 120" "60@2x 120" "60@3x 180"; do
+            set -- $spec
+            sips -z $2 $2 /tmp/AppIcon-1024.png --out "$ICONDIR/AppIcon-$1.png" >/dev/null
+          done
+          cat > "$ICONDIR/Contents.json" <<'JSON'
+          {"images":[{"filename":"AppIcon-20@2x.png","idiom":"iphone","scale":"2x","size":"20x20"},{"filename":"AppIcon-20@3x.png","idiom":"iphone","scale":"3x","size":"20x20"},{"filename":"AppIcon-29@2x.png","idiom":"iphone","scale":"2x","size":"29x29"},{"filename":"AppIcon-29@3x.png","idiom":"iphone","scale":"3x","size":"29x29"},{"filename":"AppIcon-40@2x.png","idiom":"iphone","scale":"2x","size":"40x40"},{"filename":"AppIcon-40@3x.png","idiom":"iphone","scale":"3x","size":"40x40"},{"filename":"AppIcon-60@2x.png","idiom":"iphone","scale":"2x","size":"60x60"},{"filename":"AppIcon-60@3x.png","idiom":"iphone","scale":"3x","size":"60x60"},{"filename":"AppIcon-1024.png","idiom":"ios-marketing","scale":"1x","size":"1024x1024"}],"info":{"author":"xcode","version":1}}
           JSON
-          file Beans/Assets.xcassets/AppIcon.appiconset/AppIcon.png
-          sips -g pixelWidth -g pixelHeight -g hasAlpha Beans/Assets.xcassets/AppIcon.appiconset/AppIcon.png
-          ls Beans/Assets.xcassets
+          ls -l "$ICONDIR"
+          for f in "$ICONDIR"/*.png; do file "$f"; done
       - name: Install XcodeGen
         script: brew install xcodegen
       - name: Generate project
