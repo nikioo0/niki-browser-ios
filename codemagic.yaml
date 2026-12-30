@@ -38,6 +38,16 @@ workflows:
           # so Dynamic Island / lock screen show the app icon, not blank.
           cp /tmp/AppIcon-1024.png Beans/AppIconArtwork.png
           test -s Beans/AppIconArtwork.png
+          # 欢迎页图标换成 App 图标，不再是原作者黄色豆子
+          if [ -d Beans/Assets.xcassets/OnboardingLogo.imageset ]; then
+            cp /tmp/AppIcon-1024.png Beans/Assets.xcassets/OnboardingLogo.imageset/icon.png
+            test -s Beans/Assets.xcassets/OnboardingLogo.imageset/icon.png
+          fi
+          # 启动图也换成 App 图标
+          if [ -d Beans/Assets.xcassets/LaunchBackground.imageset ]; then
+            cp /tmp/AppIcon-1024.png Beans/Assets.xcassets/LaunchBackground.imageset/launch-light.png
+            cp /tmp/AppIcon-1024.png Beans/Assets.xcassets/LaunchBackground.imageset/launch-dark.png
+          fi
           for spec in "20@2x 40" "20@3x 60" "29@2x 58" "29@3x 87" "40@2x 80" "40@3x 120" "60@2x 120" "60@3x 180"; do
             set -- $spec
             sips -z $2 $2 /tmp/AppIcon-1024.png --out "$ICONDIR/AppIcon-$1.png"

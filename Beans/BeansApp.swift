@@ -9,7 +9,7 @@ struct BeansApp: App {
     @StateObject private var theme = ThemeStore.shared
     @StateObject private var favorites = FavoritesStore.shared
     /// 免责声明确认状态：未确认前主界面在模糊层下方可见，确认后移除门禁
-    @AppStorage("beans.disclaimerAccepted") private var disclaimerAccepted = false
+    @AppStorage("beans.disclaimerAccepted") private var disclaimerAccepted = true
     @AppStorage("beans.language") private var languageRaw = AppLanguage.chinese.rawValue
 
     init() {
@@ -17,6 +17,8 @@ struct BeansApp: App {
         _ = CrashReporter.shared
         // 主页暂停只应在设置页打开期间生效，避免异常退出后把暂停状态永久写入本地。
         UserDefaults.standard.set(false, forKey: "beans.pauseHomeRendering")
+        // 个人版跳过欢迎介绍/免责引导，换 BI 重装也不再弹
+        UserDefaults.standard.set(true, forKey: "beans.disclaimerAccepted")
         // 新安装默认开启高刷新率；老用户保留自己手动关闭的选择。
         HighRefreshKeeper.registerDefaults()
         HighRefreshKeeper.shared.configureFromDefaults()

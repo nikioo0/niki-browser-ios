@@ -551,90 +551,6 @@ struct ProfileView: View {
         updateShareFileURL = nil
     }
 
-    /// 更新地址 + 检查更新（GitHub 项目，可点击交互）
-    private var updateLinkCard: some View {
-        VStack(spacing: 0) {
-            Button {
-                BeansHaptics.tap()
-                if let url = URL(string: "https://github.com/XIaodou0416/Beans-Music") {
-                    UIApplication.shared.open(url)
-                }
-            } label: {
-                HStack(spacing: 10) {
-                    Image(systemName: "arrow.up.circle.fill")
-                        .font(.system(size: 15))
-                        .foregroundStyle(Color.beansHighlight)
-                        .frame(width: 26)
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text("更新地址")
-                            .font(BeansFont.appFont(14, .semibold))
-                            .foregroundStyle(Color.beansLabel)
-                        Text("GitHub：XIaodou0416/Beans-Music")
-                            .font(BeansFont.appFont(11))
-                            .foregroundStyle(Color.beansComment)
-                            .lineLimit(1)
-                            .minimumScaleFactor(0.8)
-                    }
-                    Spacer()
-                    Image(systemName: "arrow.up.right")
-                        .font(.system(size: 12, weight: .semibold))
-                        .foregroundStyle(Color.beansComment)
-                }
-                .padding(16)
-            }
-            .buttonStyle(.plain)
-
-            Divider()
-                .overlay(Color.beansComment.opacity(0.16))
-                .padding(.horizontal, 16)
-
-            Button {
-                BeansHaptics.tap()
-                guard !checkingUpdate else { return }
-                checkingUpdate = true
-                Task {
-                    let result = await UpdateChecker.checkNow()
-                    await MainActor.run {
-                        checkingUpdate = false
-                        updateResult = result
-                        if case .update(let info) = result {
-                            pendingUpdateInfo = info
-                            if let assetURL = info.assetURL {
-                                startAutoDownload(info: info, assetURL: assetURL)
-                            } else {
-                                showUpdateResult = true
-                            }
-                        } else {
-                            showUpdateResult = true
-                        }
-                    }
-                }
-            } label: {
-                HStack(spacing: 10) {
-                    Image(systemName: checkingUpdate ? "arrow.triangle.2.circlepath" : "checkmark.circle.fill")
-                        .font(.system(size: 15))
-                        .foregroundStyle(Color.beansHighlight)
-                        .frame(width: 26)
-                        .rotationEffect(.degrees(checkingUpdate ? 360 : 0))
-                        .animation(checkingUpdate ? .linear(duration: 1).repeatForever(autoreverses: false) : .default, value: checkingUpdate)
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text(checkingUpdate ? "正在检查…" : "检查更新")
-                            .font(BeansFont.appFont(14, .semibold))
-                            .foregroundStyle(Color.beansLabel)
-                    }
-                    Spacer()
-                }
-                .padding(16)
-            }
-            .buttonStyle(.plain)
-            .disabled(checkingUpdate)
-        }
-        .background {
-            BeansGlass(shape: RoundedRectangle(cornerRadius: 22, style: .continuous))
-        }
-        .beansCardShadow(radius: 9, y: 3)
-    }
-
     /// 我的页底部交流群入口
     private var communityCard: some View {
         Button {
@@ -1625,9 +1541,7 @@ struct SettingsView: View {
                             playbackSection
                             widgetSettingsSection
                             equalizerSection
-                            changelogSection
                             backupSection
-                            logSection
                         }
                         footerNote
                     }
@@ -1670,10 +1584,6 @@ struct SettingsView: View {
             }
             .ignoresSafeArea()
         }
-        .sheet(isPresented: $showChangelog) {
-            ChangelogListView()
-                .environmentObject(theme)
-        }
         .fileExporter(
             isPresented: $showExportBackup,
             document: backupDoc,
@@ -1688,10 +1598,6 @@ struct SettingsView: View {
                 backupMessage = "导出失败：\(error.localizedDescription)"
                 ToastCenter.shared.show("导出失败")
             }
-        }
-        .sheet(isPresented: $showLogViewer) {
-            LogViewerSheet(importedText: nil)
-                .environmentObject(theme)
         }
         .sheet(isPresented: $showSourceManager) {
             ThirdPartySourceManagerSheet()

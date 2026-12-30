@@ -159,9 +159,7 @@ struct RootView: View {
         .onAppear {
             // 启动已完成：标记本次启动正常（供下次启动检测闪退）
             CrashReporter.shared.markLaunchCompleted()
-            if disclaimerAccepted, ChangelogStore.shouldShowWhatsNew {
-                showWhatsNew = true
-            }
+            // 个人版不弹更新说明
             enableHighRefresh = true
             HighRefreshKeeper.shared.configure(enabled: true)
         }
@@ -171,21 +169,7 @@ struct RootView: View {
             }
             HighRefreshKeeper.shared.configure(enabled: true)
         }
-        .onChange(of: disclaimerAccepted) { accepted in
-            if accepted, ChangelogStore.shouldShowWhatsNew {
-                showWhatsNew = true
-            }
-        }
-        .sheet(isPresented: $showWhatsNew) {
-            WhatsNewSheet()
-        }
-        .task(id: disclaimerAccepted) {
-            guard disclaimerAccepted else { return }
-            if let info = await UpdateChecker.checkIfNeeded() {
-                updateInfo = info
-                showUpdateAlert = true
-            }
-        }
+        // 个人版关闭自动检查更新弹窗（不再弹发现新版本/立即更新）
         .overlay {
             if showUpdateAlert, let info = updateInfo {
                 UpdatePromptOverlay(

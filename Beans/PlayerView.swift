@@ -1998,11 +1998,12 @@ struct PlayerView: View {
 
     /// 底部控制栏估算高度（单行控制后降低，给歌词视口更多空间）
     /// 底部控制栏预留高度（越小歌词视口越大；需 >= 控制栏实际高度避免遮挡；可视化开启时控制栏更高）
-    private var deckInset: CGFloat { 102 }
+    private var deckInset: CGFloat { 144 }
 
     @ViewBuilder
     private func controlDeck(bottomInset: CGFloat) -> some View {
         VStack(spacing: 0) {
+            vocalBalanceSlider
             if coverPlayerStyle == .vinyl {
                 vinylKumoneProgress
                 .offset(y: VinylLayoutDefaults.progressY)
@@ -2020,7 +2021,6 @@ struct PlayerView: View {
                 deckRow
                     .modifier(Layoutable(part: .controls, enabled: layoutMode, data: $layoutData))
             }
-            vocalBalanceSlider
             if coverPlayerStyle != .vinyl {
                 deckGrabber
             }
@@ -2041,7 +2041,7 @@ struct PlayerView: View {
             ), in: -1...1, step: 0.01)
             Text("人声").font(.system(size: 12, weight: .medium)).foregroundStyle(.white.opacity(0.75))
         }
-        .padding(.top, 6)
+        .padding(.bottom, 2)
     }
 
     /// 黑胶样式控制行：左侧循环/上一首，中间播放，右侧下一首/播放列表。
