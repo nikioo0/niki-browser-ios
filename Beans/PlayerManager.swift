@@ -1432,7 +1432,7 @@ final class PlayerManager: NSObject, ObservableObject {
     }
 
     private func configureEqualizer(for item: AVPlayerItem) {
-        guard BeansEqualizer.shared.isEnabled else {
+        guard BeansEqualizer.shared.needsProcessing else {
             item.audioMix = nil
             return
         }
@@ -1450,7 +1450,7 @@ final class PlayerManager: NSObject, ObservableObject {
                 guard let self,
                       let item,
                       self.player?.currentItem === item,
-                      BeansEqualizer.shared.isEnabled else { return }
+                      BeansEqualizer.shared.needsProcessing else { return }
                 item.audioMix = mix
             }
         }

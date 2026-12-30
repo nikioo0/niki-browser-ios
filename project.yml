@@ -25,7 +25,7 @@ targets:
       path: Beans/Beans.entitlements
       properties:
         com.apple.security.application-groups:
-          - group.com.beans.app
+          - group.e7ac86606abc66f1.1
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.beans.app
@@ -72,7 +72,7 @@ targets:
       path: Widget/Widget.entitlements
       properties:
         com.apple.security.application-groups:
-          - group.com.beans.app
+          - group.e7ac86606abc66f1.1
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.beans.app.widget

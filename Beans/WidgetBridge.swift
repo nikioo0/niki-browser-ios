@@ -27,6 +27,7 @@ struct WidgetSettings {
     var shotOffsetY: Double
     var shotScale: Double
     var screenshotVersion: Double
+    var layout: String
     static func load() -> WidgetSettings {
         let d = UserDefaults.standard
         return WidgetSettings(
@@ -40,9 +41,10 @@ struct WidgetSettings {
             shotOffsetX: d.double(forKey: "widget.shotOffsetX"),
             shotOffsetY: d.object(forKey: "widget.shotOffsetY") == nil ? 0.095 : d.double(forKey: "widget.shotOffsetY"),
             shotScale: d.object(forKey: "widget.shotScale") == nil ? 1 : d.double(forKey: "widget.shotScale"),
-            screenshotVersion: d.double(forKey: "widget.screenshotVersion"))
+            screenshotVersion: d.double(forKey: "widget.screenshotVersion"),
+            layout: d.string(forKey: "widget.layout") ?? "controls")
     }
-    var signature: String { "\(style.rawValue)|\(overlayAlpha)|\(blurRadius)|\(showSkipButtons)|\(showPlayButton)|\(showLikeButton)|\(showArtist)|\(shotOffsetX)|\(shotOffsetY)|\(shotScale)|\(screenshotVersion)" }
+    var signature: String { "\(layout)|\(style.rawValue)|\(overlayAlpha)|\(blurRadius)|\(showSkipButtons)|\(showPlayButton)|\(showLikeButton)|\(showArtist)|\(shotOffsetX)|\(shotOffsetY)|\(shotScale)|\(screenshotVersion)" }
     var isLight: Bool { style == .solidLight || style == .transparentGlass }
 }
 
@@ -50,7 +52,7 @@ final class WidgetBridge {
     static let shared = WidgetBridge()
 
     static let albumName = "Niki Music 小组件"
-    static let appGroupID = "group.com.beans.app"
+    static let appGroupID = "group.e7ac86606abc66f1.1"
     static let widgetKind = "NikiMusicNowPlaying"
 
     /// 卡片图尺寸（中号小组件约 2.14:1）
@@ -75,6 +77,10 @@ final class WidgetBridge {
         if let data = image.jpegData(compressionQuality: 0.92) {
             try? data.write(to: screenshotURL, options: .atomic)
         }
+        if let container = FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: appGroupID),
+           let data = image.jpegData(compressionQuality: 0.92) {
+            try? data.write(to: container.appendingPathComponent("widget-desktop-screenshot.jpg"), options: .atomic)
+        }
         UserDefaults.standard.set(Date().timeIntervalSince1970, forKey: "widget.screenshotVersion")
         UserDefaults.standard.set("transparentGlass", forKey: "widget.style")
         shared.forceRefresh()
@@ -94,7 +100,7 @@ final class WidgetBridge {
             self.lastSong = song
             self.lastIsPlaying = isPlaying
             self.writeSharedDefaults(song: song, isPlaying: isPlaying, liked: liked)
-            self.renderAndSaveCard(song: song, isPlaying: isPlaying, liked: liked)
+            self.publish(song: song, isPlaying: isPlaying, liked: liked)
         }
     }
 
@@ -108,7 +114,7 @@ final class WidgetBridge {
             guard key != self.lastKey else { return }
             self.lastKey = key
             self.writeSharedDefaults(song: current, isPlaying: self.lastIsPlaying, liked: liked)
-            self.renderAndSaveCard(song: current, isPlaying: self.lastIsPlaying, liked: liked)
+            self.publish(song: current, isPlaying: self.lastIsPlaying, liked: liked)
         }
     }
 
@@ -126,7 +132,7 @@ final class WidgetBridge {
             let liked = FavoritesStore.shared.isLiked(song)
             self.lastKey = "\(song.identityKey)|\(self.lastIsPlaying)|\(liked)|\(WidgetSettings.load().signature)"
             self.writeSharedDefaults(song: song, isPlaying: self.lastIsPlaying, liked: liked)
-            self.renderAndSaveCard(song: song, isPlaying: self.lastIsPlaying, liked: liked)
+            self.publish(song: song, isPlaying: self.lastIsPlaying, liked: liked)
             }
         }
         refreshWork = work
@@ -143,10 +149,35 @@ final class WidgetBridge {
         defaults.set(isPlaying, forKey: "widget.isPlaying")
         defaults.set(liked, forKey: "widget.liked")
         defaults.set(Date().timeIntervalSince1970, forKey: "widget.updatedAt")
+        let s = WidgetSettings.load()
+        defaults.set(s.layout, forKey: "widget.layout")
+        defaults.set(s.style.rawValue, forKey: "widget.style")
+        defaults.set(s.showArtist, forKey: "widget.showArtist")
         WidgetCenter.shared.reloadTimelines(ofKind: Self.widgetKind)
     }
 
     // MARK: - 相册桥
+
+    static var appGroupAvailable: Bool {
+        FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: appGroupID) != nil
+    }
+
+    /// App Group 可用时只写共享容器（不碰相册，关照片权限也能更新）；
+    /// 不可用才走相册桥兜底。
+    private func publish(song: Song, isPlaying: Bool, liked: Bool) {
+        guard Self.appGroupAvailable,
+              let container = FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: Self.appGroupID) else {
+            renderAndSaveCard(song: song, isPlaying: isPlaying, liked: liked)
+            return
+        }
+        guard let url = song.coverURL else {
+            WidgetCenter.shared.reloadTimelines(ofKind: Self.widgetKind); return
+        }
+        URLSession.shared.dataTask(with: url) { data, _, _ in
+            if let data { try? data.write(to: container.appendingPathComponent("widget-cover.jpg"), options: .atomic) }
+            WidgetCenter.shared.reloadTimelines(ofKind: Self.widgetKind)
+        }.resume()
+    }
 
     private func renderAndSaveCard(song: Song, isPlaying: Bool, liked: Bool) {
         let finish: (UIImage?) -> Void = { [weak self] cover in
@@ -165,6 +196,11 @@ final class WidgetBridge {
     }
 
     private func saveCardToAlbum(_ image: UIImage) {
+        // 跨启动去重：同一张卡片不重复存
+        let cardKey = lastKey
+        if UserDefaults.standard.string(forKey: "widget.lastSavedCardKey") == cardKey {
+            WidgetCenter.shared.reloadTimelines(ofKind: Self.widgetKind); return
+        }
         PHPhotoLibrary.requestAuthorization(for: .readWrite) { status in
             guard status == .authorized || status == .limited else {
                 // 没给照片权限：只靠 UserDefaults 兜底，仍刷新小组件
@@ -180,11 +216,12 @@ final class WidgetBridge {
                    let albumChange = PHAssetCollectionChangeRequest(for: album) {
                     albumChange.addAssets([placeholder] as NSArray)
                     if oldAssets.count > 0 {
-                        // 旧卡片只移出相簿，不删原图
-                        albumChange.removeAssets(oldAssets)
+                        // 旧卡片彻底删除，避免相册刷屏
+                        PHAssetChangeRequest.deleteAssets(oldAssets)
                     }
                 }
-            } completionHandler: { _, _ in
+            } completionHandler: { success, _ in
+                if success { UserDefaults.standard.set(cardKey, forKey: "widget.lastSavedCardKey") }
                 WidgetCenter.shared.reloadTimelines(ofKind: Self.widgetKind)
             }
         }
@@ -338,6 +375,15 @@ final class WidgetBridge {
                 ]
             ) }
 
+            if settings.layout == "decorVinyl" {
+                ("Niki Music · 点开 App" as NSString).draw(
+                    in: CGRect(x: textX, y: 300, width: textWidth, height: 44),
+                    withAttributes: [
+                        .font: UIFont.systemFont(ofSize: 32, weight: .medium),
+                        .foregroundColor: (settings.isLight ? UIColor.black : UIColor.white).withAlphaComponent(0.6),
+                        .paragraphStyle: titleStyle,
+                    ])
+            }
             // 底部：上一首 / 播放暂停 / 下一首 / 爱心
             let symbols = [
                 "backward.fill",
@@ -345,7 +391,7 @@ final class WidgetBridge {
                 "forward.fill",
                 liked ? "heart.fill" : "heart",
             ]
-            for (index, name) in symbols.enumerated() {
+            for (index, name) in symbols.enumerated() where settings.layout != "decorVinyl" {
                 if (index == 0 || index == 2) && !settings.showSkipButtons { continue }
                 if index == 1 && !settings.showPlayButton { continue }
                 if index == 3 && !settings.showLikeButton { continue }

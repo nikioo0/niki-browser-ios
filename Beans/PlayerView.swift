@@ -9,6 +9,7 @@ struct PlayerView: View {
     @EnvironmentObject private var auth: AuthStore
     @EnvironmentObject private var favorites: FavoritesStore
     @ObservedObject private var localLibrary = LocalLibraryStore.shared
+    @ObservedObject private var equalizer = BeansEqualizer.shared
     @Environment(\.colorScheme) private var colorScheme
     @Binding var isPresented: Bool
 
@@ -2019,6 +2020,7 @@ struct PlayerView: View {
                 deckRow
                     .modifier(Layoutable(part: .controls, enabled: layoutMode, data: $layoutData))
             }
+            vocalBalanceSlider
             if coverPlayerStyle != .vinyl {
                 deckGrabber
             }
@@ -2027,6 +2029,19 @@ struct PlayerView: View {
         .padding(.top, 10)
         .padding(.bottom, max(12, bottomInset + 4))
         .frame(maxWidth: .infinity)
+    }
+
+    /// 人声/伴奏实时滑杆：左纯伴奏，中正常，右纯人声
+    private var vocalBalanceSlider: some View {
+        HStack(spacing: 10) {
+            Text("伴奏").font(.system(size: 12, weight: .medium)).foregroundStyle(.white.opacity(0.75))
+            Slider(value: Binding(
+                get: { equalizer.vocalBalance },
+                set: { equalizer.setVocalBalance($0) }
+            ), in: -1...1, step: 0.01)
+            Text("人声").font(.system(size: 12, weight: .medium)).foregroundStyle(.white.opacity(0.75))
+        }
+        .padding(.top, 6)
     }
 
     /// 黑胶样式控制行：左侧循环/上一首，中间播放，右侧下一首/播放列表。

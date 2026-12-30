@@ -1196,6 +1196,7 @@ struct SettingsView: View {
     @Environment(\.dismiss) private var dismiss
     @Environment(\.colorScheme) private var colorScheme
         @AppStorage("widget.style") private var widgetStyle = "blurredCover"
+    @AppStorage("widget.layout") private var widgetLayout = "controls"
     @AppStorage("widget.overlayAlpha") private var widgetOverlayAlpha = 0.45
     @AppStorage("widget.blurRadius") private var widgetBlurRadius = 60.0
     @AppStorage("widget.showSkip") private var widgetShowSkip = true
@@ -1534,6 +1535,10 @@ struct SettingsView: View {
                 }
                 Spacer()
             }
+            Picker("小组件样式", selection: $widgetLayout) {
+                Text("唱片装饰版（无按钮，透明液态玻璃）").tag("decorVinyl")
+                Text("切歌控制版（上一首/播放/下一首/爱心）").tag("controls")
+            }
             Picker("背景样式", selection: $widgetStyle) {
                 Text("透明液态玻璃（桌面截图对位）").tag("transparentGlass")
                 Text("毛玻璃封面").tag("blurredCover")
@@ -1580,6 +1585,7 @@ struct SettingsView: View {
         }
         .padding(16)
         .background { BeansGlass(shape: RoundedRectangle(cornerRadius: 22, style: .continuous)) }
+        .onChange(of: widgetLayout) { _ in WidgetBridge.shared.forceRefresh() }
         .onChange(of: widgetStyle) { _ in WidgetBridge.shared.forceRefresh() }
         .onChange(of: widgetOverlayAlpha) { _ in WidgetBridge.shared.forceRefresh() }
         .onChange(of: widgetBlurRadius) { _ in WidgetBridge.shared.forceRefresh() }

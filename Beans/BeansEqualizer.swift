@@ -74,10 +74,13 @@ final class BeansEqualizer: ObservableObject {
     @Published private(set) var selectedCustomPresetName: String?
     @Published private(set) var preampGain: Double
     @Published private(set) var customPresets: [BeansEqualizerCustomPreset]
+    /// 人声/伴奏平衡：-1 纯伴奏，0 正常，1 纯人声（mid-side 简单算法）
+    @Published private(set) var vocalBalance: Double
 
     private let defaults = UserDefaults.standard
     private let configurationLock = NSLock()
     private var processingEnabled = false
+    private var processingVocalBalance: Float = 0
     private var processingGains: [Double] = Array(repeating: 0, count: 10)
     private var processingPreampLinear: Float = 1
     private var processingFormatIsFloat32 = false
@@ -93,6 +96,7 @@ final class BeansEqualizer: ObservableObject {
     private static let customPresetsKey = "beans.equalizer.customPresets"
     private static let preampKey = "beans.equalizer.preampGain"
     private static let maximumChannels = 8
+    private static let vocalBalanceKey = "beans.vocalBalance"
 
     private init() {
         let storedGains = defaults.array(forKey: Self.gainsKey)?
@@ -119,6 +123,8 @@ final class BeansEqualizer: ObservableObject {
         selectedCustomPresetName = defaults.string(forKey: Self.customPresetNameKey)
         preampGain = Self.normalizedGain((defaults.object(forKey: Self.preampKey) as? NSNumber)?.doubleValue ?? 0)
         customPresets = normalizedCustomPresets
+        vocalBalance = min(max((defaults.object(forKey: Self.vocalBalanceKey) as? NSNumber)?.doubleValue ?? 0, -1), 1)
+        processingVocalBalance = Float(vocalBalance)
         processingEnabled = isEnabled
         processingGains = normalizedGains
         processingPreampLinear = Self.linearGain(for: preampGain)
@@ -132,6 +138,16 @@ final class BeansEqualizer: ObservableObject {
         processingEnabled = enabled
         configurationLock.unlock()
         defaults.set(enabled, forKey: Self.enabledKey)
+        notifySettingsChanged()
+    }
+
+    var needsProcessing: Bool { isEnabled || abs(vocalBalance) > 0.001 }
+
+    func setVocalBalance(_ value: Double) {
+        let v = min(max(value, -1), 1)
+        vocalBalance = v
+        configurationLock.lock(); processingVocalBalance = Float(v); configurationLock.unlock()
+        defaults.set(v, forKey: Self.vocalBalanceKey)
         notifySettingsChanged()
     }
 
@@ -240,7 +256,7 @@ final class BeansEqualizer: ObservableObject {
     /// the whole app lifetime, so the tap's unretained callback context is stable.
     func makeAudioMix(for track: AVAssetTrack) -> AVAudioMix? {
         configurationLock.lock()
-        let shouldProcess = processingEnabled
+        let shouldProcess = processingEnabled || abs(processingVocalBalance) > 0.001
         configurationLock.unlock()
         guard shouldProcess else { return nil }
 
@@ -348,7 +364,9 @@ final class BeansEqualizer: ObservableObject {
         guard frameCount > 0 else { return }
         configurationLock.lock()
         defer { configurationLock.unlock() }
-        guard processingEnabled, processingFormatIsFloat32 else { return }
+        guard processingEnabled || abs(processingVocalBalance) > 0.001, processingFormatIsFloat32 else { return }
+        if abs(processingVocalBalance) > 0.001 { applyVocalBalance(bufferList: bufferList, frameCount: frameCount) }
+        guard processingEnabled else { return }
 
         let buffers = UnsafeMutableAudioBufferListPointer(bufferList)
         var firstChannelIndex = 0
@@ -384,6 +402,33 @@ final class BeansEqualizer: ObservableObject {
         }
     }
 
+    /// mid-side：人声多在中间(mid)，伴奏多在两侧(side)。
+    /// balance<0 压 mid 留伴奏；balance>0 压 side 留人声。
+    private func applyVocalBalance(bufferList: UnsafeMutablePointer<AudioBufferList>, frameCount: Int) {
+        let b = processingVocalBalance
+        let midGain: Float = b < 0 ? 1 + b : 1
+        let sideGain: Float = b > 0 ? 1 - b : 1
+        let buffers = UnsafeMutableAudioBufferListPointer(bufferList)
+        func mix(_ l: Float, _ r: Float) -> (Float, Float) {
+            let mid = (l + r) * 0.5 * midGain
+            let side = (l - r) * 0.5 * sideGain
+            return (min(max(mid + side, -4), 4), min(max(mid - side, -4), 4))
+        }
+        if buffers.count >= 2, buffers[0].mNumberChannels == 1, buffers[1].mNumberChannels == 1,
+           let ld = buffers[0].mData, let rd = buffers[1].mData {
+            let l = ld.assumingMemoryBound(to: Float.self)
+            let r = rd.assumingMemoryBound(to: Float.self)
+            let frames = min(frameCount, Int(buffers[0].mDataByteSize) / 4, Int(buffers[1].mDataByteSize) / 4)
+            for i in 0..<max(frames, 0) { let (nl, nr) = mix(l[i], r[i]); l[i] = nl; r[i] = nr }
+        } else if buffers.count >= 1, buffers[0].mNumberChannels >= 2, let d = buffers[0].mData {
+            let s = d.assumingMemoryBound(to: Float.self)
+            let ch = Int(buffers[0].mNumberChannels)
+            let frames = min(frameCount, Int(buffers[0].mDataByteSize) / (4 * ch))
+            for i in 0..<max(frames, 0) {
+                let (nl, nr) = mix(s[i * ch], s[i * ch + 1]); s[i * ch] = nl; s[i * ch + 1] = nr
+            }
+        }
+    }
 }
 
 private func equalizerTapInit(

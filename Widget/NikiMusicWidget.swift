@@ -20,13 +20,17 @@ struct NowPlayingEntry: TimelineEntry {
     var coverImage: UIImage?
     var isPlaying: Bool = false
     var liked: Bool = false
+    var layout: String = "controls"
+    var style: String = "blurredCover"
+    var showArtist: Bool = true
+    var screenshotImage: UIImage?
 
     var hasNativeData: Bool { !title.isEmpty }
 }
 
 struct NowPlayingProvider: TimelineProvider {
     static let albumName = "Niki Music 小组件"
-    static let appGroupID = "group.com.beans.app"
+    static let appGroupID = "group.e7ac86606abc66f1.1"
 
     func placeholder(in context: Context) -> NowPlayingEntry {
         NowPlayingEntry(date: Date(), title: "Niki Music", artist: "点击打开")
@@ -54,6 +58,17 @@ struct NowPlayingProvider: TimelineProvider {
             entry.artist = defaults.string(forKey: "widget.artist") ?? ""
             entry.isPlaying = defaults.bool(forKey: "widget.isPlaying")
             entry.liked = defaults.bool(forKey: "widget.liked")
+            entry.layout = defaults.string(forKey: "widget.layout") ?? "controls"
+            entry.style = defaults.string(forKey: "widget.style") ?? "blurredCover"
+            entry.showArtist = defaults.object(forKey: "widget.showArtist") == nil ? true : defaults.bool(forKey: "widget.showArtist")
+            if let container = FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: Self.appGroupID) {
+                if let data = try? Data(contentsOf: container.appendingPathComponent("widget-cover.jpg")) {
+                    entry.coverImage = UIImage(data: data)
+                }
+                if let data = try? Data(contentsOf: container.appendingPathComponent("widget-desktop-screenshot.jpg")) {
+                    entry.screenshotImage = UIImage(data: data)
+                }
+            }
             defaultsUpdatedAt = defaults.double(forKey: "widget.updatedAt")
             if let coverString = defaults.string(forKey: "widget.coverURL"),
                let coverURL = URL(string: coverString),
@@ -65,7 +80,8 @@ struct NowPlayingProvider: TimelineProvider {
         // 相册桥卡片图
         if let (image, createdAt) = loadAlbumCard() {
             // 哪边新用哪边；相册桥是 LCsign 下的主通道
-            if createdAt.timeIntervalSince1970 >= defaultsUpdatedAt || !entry.hasNativeData {
+            _ = createdAt
+            if !entry.hasNativeData {
                 entry.cardImage = image
             }
         }
@@ -118,10 +134,18 @@ struct NowPlayingWidgetView: View {
         .widgetURL(URL(string: "nikimusic://nowplaying"))
     }
 
+    private var isDecor: Bool { entry.layout == "decorVinyl" }
+    private var isLightStyle: Bool { entry.style == "transparentGlass" || entry.style == "solidLight" }
+
     private var background: some View {
         // 背景铺满整个小组件：无边框、无内边距（网易云式半透明毛玻璃）
         ZStack {
-            if let card = entry.cardImage {
+            if entry.cardImage == nil, entry.style == "transparentGlass", let shot = entry.screenshotImage {
+                Image(uiImage: shot).resizable().scaledToFill().blur(radius: 18).scaleEffect(1.15)
+                Color.white.opacity(0.35)
+                LinearGradient(colors: [Color.pink.opacity(0.25), Color.blue.opacity(0.25)],
+                               startPoint: .topLeading, endPoint: .bottomTrailing)
+            } else if let card = entry.cardImage {
                 Image(uiImage: card)
                     .resizable()
                     .scaledToFill()
@@ -175,7 +199,7 @@ struct NowPlayingWidgetView: View {
                     .scaledToFill()
                     .frame(width: geo.size.width, height: geo.size.height)
                     .clipped()
-                if family == .systemMedium || family == .systemLarge {
+                if entry.layout != "decorVinyl", family == .systemMedium || family == .systemLarge {
                     // 按钮中心与主 App 渲染坐标对齐（卡片 1072×500）
                     // 后台执行按钮（不跳 App），位置与卡片图图标对齐
                     Group {
@@ -202,7 +226,8 @@ struct NowPlayingWidgetView: View {
     // MARK: - 原生视图（App Group 可用时，网易云中号样式）
 
     private var nativeView: some View {
-        HStack(spacing: 14) {
+        if isDecor { return AnyView(decorView) }
+        return AnyView(HStack(spacing: 14) {
             vinyl
             VStack(alignment: .leading, spacing: 4) {
                 Text(entry.title)
@@ -217,6 +242,30 @@ struct NowPlayingWidgetView: View {
                     Spacer(minLength: 6)
                     controls
                 }
+            }
+            Spacer(minLength: 0)
+        }
+        .padding(16))
+    }
+
+    private var decorView: some View {
+        HStack(spacing: 14) {
+            vinyl
+            VStack(alignment: .leading, spacing: 4) {
+                Text(entry.title)
+                    .font(.system(size: family == .systemSmall ? 15 : 18, weight: .bold))
+                    .foregroundStyle(isLightStyle ? Color.black : Color.white)
+                    .lineLimit(1)
+                if entry.showArtist {
+                    Text(entry.artist)
+                        .font(.system(size: 13, weight: .medium))
+                        .foregroundStyle((isLightStyle ? Color.black : Color.white).opacity(0.65))
+                        .lineLimit(1)
+                }
+                Text("Niki Music · 点开 App")
+                    .font(.system(size: 11, weight: .medium))
+                    .foregroundStyle((isLightStyle ? Color.black : Color.white).opacity(0.5))
+                    .padding(.top, 6)
             }
             Spacer(minLength: 0)
         }
