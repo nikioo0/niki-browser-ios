@@ -1541,6 +1541,7 @@ struct SettingsView: View {
                             playbackSection
                             widgetSettingsSection
                             equalizerSection
+                            changelogSection
                             backupSection
                         }
                         footerNote
@@ -1602,6 +1603,9 @@ struct SettingsView: View {
         .sheet(isPresented: $showSourceManager) {
             ThirdPartySourceManagerSheet()
                 .environmentObject(theme)
+        }
+        .sheet(isPresented: $showChangelog) {
+            ChangelogListView()
         }
         .sheet(isPresented: $showEqualizer) {
             EqualizerSettingsView()

@@ -126,7 +126,7 @@ final class WidgetBridge {
             guard let self else { return }
             self.lastKey = ""
             guard let song = self.lastSong else {
-                WidgetCenter.shared.reloadTimelines(ofKind: Self.widgetKind)
+                WidgetCenter.shared.reloadAllTimelines()
                 return
             }
             let liked = FavoritesStore.shared.isLiked(song)
@@ -153,7 +153,7 @@ final class WidgetBridge {
         defaults.set(s.layout, forKey: "widget.layout")
         defaults.set(s.style.rawValue, forKey: "widget.style")
         defaults.set(s.showArtist, forKey: "widget.showArtist")
-        WidgetCenter.shared.reloadTimelines(ofKind: Self.widgetKind)
+        WidgetCenter.shared.reloadAllTimelines()
     }
 
     // MARK: - 相册桥
@@ -165,18 +165,16 @@ final class WidgetBridge {
     /// App Group 可用时只写共享容器（不碰相册，关照片权限也能更新）；
     /// 不可用才走相册桥兜底。
     private func publish(song: Song, isPlaying: Bool, liked: Bool) {
-        guard Self.appGroupAvailable,
-              let container = FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: Self.appGroupID) else {
-            renderAndSaveCard(song: song, isPlaying: isPlaying, liked: liked)
-            return
+        // 双通道：主 App 能看到共享容器不代表扩展能读（重签 entitlements 可能只套主 App）。
+        // 两边都写，扩展哪边读得到用哪边；相册卡去重+删旧图，不刷屏。
+        if let container = FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: Self.appGroupID),
+           let url = song.coverURL {
+            URLSession.shared.dataTask(with: url) { data, _, _ in
+                if let data { try? data.write(to: container.appendingPathComponent("widget-cover.jpg"), options: .atomic) }
+                WidgetCenter.shared.reloadAllTimelines()
+            }.resume()
         }
-        guard let url = song.coverURL else {
-            WidgetCenter.shared.reloadTimelines(ofKind: Self.widgetKind); return
-        }
-        URLSession.shared.dataTask(with: url) { data, _, _ in
-            if let data { try? data.write(to: container.appendingPathComponent("widget-cover.jpg"), options: .atomic) }
-            WidgetCenter.shared.reloadTimelines(ofKind: Self.widgetKind)
-        }.resume()
+        renderAndSaveCard(song: song, isPlaying: isPlaying, liked: liked)
     }
 
     private func renderAndSaveCard(song: Song, isPlaying: Bool, liked: Bool) {
@@ -199,12 +197,12 @@ final class WidgetBridge {
         // 跨启动去重：同一张卡片不重复存
         let cardKey = lastKey
         if UserDefaults.standard.string(forKey: "widget.lastSavedCardKey") == cardKey {
-            WidgetCenter.shared.reloadTimelines(ofKind: Self.widgetKind); return
+            WidgetCenter.shared.reloadAllTimelines(); return
         }
         PHPhotoLibrary.requestAuthorization(for: .readWrite) { status in
             guard status == .authorized || status == .limited else {
                 // 没给照片权限：只靠 UserDefaults 兜底，仍刷新小组件
-                WidgetCenter.shared.reloadTimelines(ofKind: Self.widgetKind)
+                WidgetCenter.shared.reloadAllTimelines()
                 return
             }
             let album = Self.fetchOrCreateAlbum()
@@ -222,7 +220,7 @@ final class WidgetBridge {
                 }
             } completionHandler: { success, _ in
                 if success { UserDefaults.standard.set(cardKey, forKey: "widget.lastSavedCardKey") }
-                WidgetCenter.shared.reloadTimelines(ofKind: Self.widgetKind)
+                WidgetCenter.shared.reloadAllTimelines()
             }
         }
     }

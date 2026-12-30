@@ -70,11 +70,6 @@ struct NowPlayingProvider: TimelineProvider {
                 }
             }
             defaultsUpdatedAt = defaults.double(forKey: "widget.updatedAt")
-            if let coverString = defaults.string(forKey: "widget.coverURL"),
-               let coverURL = URL(string: coverString),
-               let data = try? Data(contentsOf: coverURL) {
-                entry.coverImage = UIImage(data: data)
-            }
         }
 
         // 相册桥卡片图

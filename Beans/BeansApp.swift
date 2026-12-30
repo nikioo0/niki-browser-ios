@@ -11,6 +11,7 @@ struct BeansApp: App {
     /// 免责声明确认状态：未确认前主界面在模糊层下方可见，确认后移除门禁
     @AppStorage("beans.disclaimerAccepted") private var disclaimerAccepted = true
     @AppStorage("beans.language") private var languageRaw = AppLanguage.chinese.rawValue
+    @State private var showWelcome = true
 
     init() {
         // 闪退检测：优先初始化，检测上次异常退出并安装崩溃捕获
@@ -45,9 +46,10 @@ struct BeansApp: App {
                     .environmentObject(player)
                     .environmentObject(theme)
                     .environmentObject(favorites)
-                // 未确认前展示首次使用引导页（分页引导 + 免责确认）
-                if !disclaimerAccepted {
-                    OnboardingView { disclaimerAccepted = true }
+                if showWelcome {
+                    WelcomeAnimationView { showWelcome = false }
+                        .transition(.opacity)
+                        .zIndex(10)
                 }
             }
             .environment(\.locale, Locale(identifier: languageRaw))
@@ -81,5 +83,37 @@ struct BeansApp: App {
                 guard phase == .active else { return }
             }
         }
+    }
+}
+
+
+/// 欢迎动画：浅粉底、去白底图标淡入放大、欢迎使用 Niki Music，无小字
+struct WelcomeAnimationView: View {
+    let onFinish: () -> Void
+    @State private var appeared = false
+    var body: some View {
+        ZStack {
+            Color(red: 0.98, green: 0.96, blue: 0.97).ignoresSafeArea()
+            VStack(spacing: 28) {
+                Image("OnboardingLogo")
+                    .resizable().scaledToFit()
+                    .frame(width: 180, height: 180)
+                    .blendMode(.multiply)
+                    .scaleEffect(appeared ? 1 : 0.82)
+                    .opacity(appeared ? 1 : 0)
+                Text("欢迎使用 Niki Music")
+                    .font(.system(size: 26, weight: .bold))
+                    .foregroundStyle(Color(red: 0.16, green: 0.12, blue: 0.16))
+                    .opacity(appeared ? 1 : 0)
+                    .offset(y: appeared ? 0 : 12)
+            }
+        }
+        .onAppear {
+            withAnimation(.easeOut(duration: 0.7)) { appeared = true }
+            DispatchQueue.main.asyncAfter(deadline: .now() + 1.4) {
+                withAnimation(.easeInOut(duration: 0.35)) { onFinish() }
+            }
+        }
+        .onTapGesture { onFinish() }
     }
 }
