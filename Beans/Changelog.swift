@@ -48,6 +48,18 @@ enum ChangelogStore {
 
     static let logs: [VersionLog] = [
         VersionLog(
+            id: "1.0.2.5",
+            version: "1.0.2.5",
+            title: "模型打包与小组件修复",
+            features: [
+                "人声分离模型打包进App，装完直接用不用下载"
+            ],
+            fixes: [
+                "修复首次下载分离模型慢",
+                "修复小组件不更新：扩展标识与主App对齐，播歌后实时显示歌名封面"
+            ]
+        ),
+        VersionLog(
             id: "1.0.2.4",
             version: "1.0.2.4",
             title: "人声分离与小组件装饰版",

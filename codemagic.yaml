@@ -65,6 +65,20 @@ workflows:
             test -s "$ICONDIR/$name" || { echo "MISSING icon file: $ICONDIR/$name"; exit 1; }
           done
           echo "All app icon files present:"
+          # 人声分离模型打包进 App：下载 aduoer-uvr 9482 三件套组装 mlpackage，
+          # 校验 sha256 与代码 RemoteModelDescriptor 一致，装完直接用不下载
+          MODEL=Beans/UVR9482FP16.mlpackage
+          rm -rf "$MODEL"
+          mkdir -p "$MODEL/Data/com.apple.CoreML/weights"
+          BASE=https://github.com/YangZxi/aduoer-uvr/releases/download/0.1.0
+          curl -fL "$BASE/UVR9482FP16-manifest.json" -o "$MODEL/Manifest.json"
+          curl -fL "$BASE/UVR9482FP16-model.mlmodel" -o "$MODEL/Data/com.apple.CoreML/model.mlmodel"
+          curl -fL "$BASE/UVR9482FP16-weights.bin" -o "$MODEL/Data/com.apple.CoreML/weights/weight.bin"
+          echo "532d5c7de5ab0270672b8b181ad1ea7a18bf1dfe2ac4321653ad891dc86d65e5  $MODEL/Manifest.json" | shasum -a 256 -c -
+          echo "54b11318db2d7744daf4de599f2e1642b04872265baa69e10a4c584216f4e33c  $MODEL/Data/com.apple.CoreML/model.mlmodel" | shasum -a 256 -c -
+          echo "c58b40c6767e15c2e31be86eca74ddb72765cc169ca698559812daed0f273a1b  $MODEL/Data/com.apple.CoreML/weights/weight.bin" | shasum -a 256 -c -
+          du -sh "$MODEL"
+          find "$MODEL" -type f -exec ls -l {} \;
       - name: Install XcodeGen
         script: brew install xcodegen
       - name: Generate project
@@ -81,6 +95,13 @@ workflows:
           echo "PlugIns:"
           ls -R "$APP_PATH/PlugIns" || echo "no PlugIns dir"
           test -d "$APP_PATH/PlugIns/NikiMusicWidget.appex"
+          echo "Widget appex bundle id:"
+          /usr/libexec/PlistBuddy -c "Print :CFBundleIdentifier" "$APP_PATH/PlugIns/NikiMusicWidget.appex/Info.plist"
+          /usr/libexec/PlistBuddy -c "Print :CFBundleIdentifier" "$APP_PATH/Info.plist"
+          echo "Bundled separation model:"
+          find "$APP_PATH" -maxdepth 2 \( -name "UVR9482FP16.mlmodelc" -o -name "UVR9482FP16.mlpackage" \) -print
+          test -n "$(find "$APP_PATH" -maxdepth 2 \( -name 'UVR9482FP16.mlmodelc' -o -name 'UVR9482FP16.mlpackage' \) | head -1)"
+          du -sh "$APP_PATH"/UVR9482FP16.*
           test -f "$APP_PATH/Assets.car"
           /usr/libexec/PlistBuddy -c "Print :CFBundleIcons:CFBundlePrimaryIcon:CFBundleIconName" "$APP_PATH/Info.plist"
           mkdir -p Payload

@@ -32,6 +32,7 @@ final class WidgetBridge {
     private var lastSong: Song?
     private var lastIsPlaying = false
     private var refreshWork: DispatchWorkItem?
+    private var lastPublishAt = Date.distantPast
     private init() {}
 
     static var screenshotURL: URL {
@@ -55,7 +56,8 @@ final class WidgetBridge {
     func update(song: Song, isPlaying: Bool) {
         let key = "\(song.identityKey)|\(isPlaying)|\(WidgetSettings.load().signature)"
         queue.async { [weak self] in
-            guard let self, key != self.lastKey else { return }
+            guard let self, key != self.lastKey
+                    || Date().timeIntervalSince(self.lastPublishAt) > 60 else { return }
             self.lastKey = key
             self.lastSong = song
             self.lastIsPlaying = isPlaying
@@ -80,8 +82,12 @@ final class WidgetBridge {
                 self.lastKey = ""
                 if let song = self.lastSong {
                     self.publish(song: song, isPlaying: self.lastIsPlaying)
+                } else if let song = PlayerManager.shared.currentSong {
+                    self.lastSong = song
+                    self.lastIsPlaying = PlayerManager.shared.isPlaying
+                    self.publish(song: song, isPlaying: self.lastIsPlaying)
                 } else {
-                    WidgetCenter.shared.reloadAllTimelines()
+                    Self.reload()
                 }
             }
         }
@@ -89,7 +95,29 @@ final class WidgetBridge {
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.8, execute: work)
     }
 
+    static func reload() {
+        WidgetCenter.shared.reloadTimelines(ofKind: widgetKind)
+        WidgetCenter.shared.reloadAllTimelines()
+    }
+
     private func publish(song: Song, isPlaying: Bool) {
+        lastPublishAt = Date()
+        let settings = WidgetSettings.load()
+        // 双通道：UserDefaults suite + 共享容器 JSON 文件，任一可读小组件就能更新
+        if let container = FileManager.default.containerURL(
+            forSecurityApplicationGroupIdentifier: Self.appGroupID) {
+            let payload: [String: Any] = [
+                "title": song.name, "artist": song.artists,
+                "coverURL": song.coverURL?.absoluteString ?? "",
+                "isPlaying": isPlaying, "style": settings.style.rawValue,
+                "showArtist": settings.showArtist,
+                "updatedAt": Date().timeIntervalSince1970,
+            ]
+            if let data = try? JSONSerialization.data(withJSONObject: payload) {
+                try? data.write(to: container.appendingPathComponent("widget-nowplaying.json"),
+                                options: .atomic)
+            }
+        }
         if let defaults = UserDefaults(suiteName: Self.appGroupID) {
             defaults.set(song.name, forKey: "widget.title")
             defaults.set(song.artists, forKey: "widget.artist")
@@ -106,15 +134,25 @@ final class WidgetBridge {
         guard let container = FileManager.default.containerURL(
             forSecurityApplicationGroupIdentifier: Self.appGroupID),
               let url = song.coverURL else {
-            WidgetCenter.shared.reloadAllTimelines()
+            Self.reload()
             return
         }
         URLSession.shared.dataTask(with: url) { data, _, _ in
-            if let data, !data.isEmpty {
-                try? data.write(to: container.appendingPathComponent("widget-cover.jpg"), options: .atomic)
+            if let data, !data.isEmpty, let image = UIImage(data: data) {
+                let side: CGFloat = 400
+                let scale = min(1, side / max(image.size.width, image.size.height))
+                let size = CGSize(width: image.size.width * scale,
+                                  height: image.size.height * scale)
+                let small = UIGraphicsImageRenderer(size: size).image { _ in
+                    image.draw(in: CGRect(origin: .zero, size: size))
+                }
+                if let jpeg = small.jpegData(compressionQuality: 0.85) {
+                    try? jpeg.write(to: container.appendingPathComponent("widget-cover.jpg"),
+                                    options: .atomic)
+                }
             }
-            WidgetCenter.shared.reloadAllTimelines()
+            Self.reload()
         }.resume()
-        WidgetCenter.shared.reloadAllTimelines()
+        Self.reload()
     }
 }

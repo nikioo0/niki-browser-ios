@@ -1,6 +1,7 @@
 import AduoerUVR
 import AVFoundation
 import Combine
+import CoreML
 import CryptoKit
 import Foundation
 import SwiftUI
@@ -52,7 +53,7 @@ struct VocalBalanceSlider: View {
 }
 
 /// aduoer-uvr 人声分离：整首后台分离人声/伴奏两轨，滑杆混两轨。
-/// 模型 9482 约 15MB 首次下载（RemoteModelStore 校验后本地编译），之后离线。
+/// 模型 9482 约 15MB 已打包进 App bundle，装完直接用；包内缺失才走远程下载兜底。
 /// 分离中/失败只提示，不影响正常播放；失败时滑杆回退简单算法。
 final class VocalSeparationManager: ObservableObject {
     static let shared = VocalSeparationManager()
@@ -153,6 +154,14 @@ final class VocalSeparationManager: ObservableObject {
     @MainActor private func setStatus(_ text: String) { statusText = text }
 
     private func prepareModel() async throws -> URL {
+        // 优先包内模型：Xcode 编译 mlpackage 后是 mlmodelc，直接用不下载
+        if let bundled = Bundle.main.url(forResource: "UVR9482FP16", withExtension: "mlmodelc") {
+            return bundled
+        }
+        if let package = Bundle.main.url(forResource: "UVR9482FP16", withExtension: "mlpackage") {
+            await setStatus("编译分离模型…")
+            return try await MLModel.compileModel(at: package)
+        }
         let descriptor = RemoteModelDescriptor(
             id: "mdx9482", version: "0.1.0", packageName: "UVR9482FP16.mlpackage",
             files: [

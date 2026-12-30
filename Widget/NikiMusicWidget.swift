@@ -1,3 +1,4 @@
+import ImageIO
 import SwiftUI
 import WidgetKit
 
@@ -5,7 +6,7 @@ import WidgetKit
 /// 只显示正在播放的歌名/歌手/封面，点整块打开 App，无切歌按钮。
 /// 数据只走 App Group，不读相册。
 struct NowPlayingEntry: TimelineEntry {
-    let date: Date
+    var date: Date
     var title: String = ""
     var artist: String = ""
     var coverImage: UIImage?
@@ -26,8 +27,11 @@ struct NowPlayingProvider: TimelineProvider {
         completion(loadEntry())
     }
     func getTimeline(in context: Context, completion: @escaping (Timeline<NowPlayingEntry>) -> Void) {
-        let next = Calendar.current.date(byAdding: .minute, value: 15, to: Date()) ?? Date()
-        completion(Timeline(entries: [loadEntry()], policy: .after(next)))
+        // 策略 atEnd：条目过期系统主动再要新时间线，不靠 15 分钟后才刷
+        let next = Calendar.current.date(byAdding: .minute, value: 5, to: Date()) ?? Date()
+        var entry = loadEntry(); entry.date = Date()
+        var later = entry; later.date = next
+        completion(Timeline(entries: [entry, later], policy: .atEnd))
     }
 
     private func loadEntry() -> NowPlayingEntry {
@@ -43,14 +47,38 @@ struct NowPlayingProvider: TimelineProvider {
         }
         if let container = FileManager.default.containerURL(
             forSecurityApplicationGroupIdentifier: Self.appGroupID) {
-            if let data = try? Data(contentsOf: container.appendingPathComponent("widget-cover.jpg")) {
-                entry.coverImage = UIImage(data: data)
+            // JSON 通道兜底：UserDefaults suite 读不到时用共享容器文件
+            if entry.title.isEmpty,
+               let data = try? Data(contentsOf: container.appendingPathComponent("widget-nowplaying.json")),
+               let json = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
+               let title = json["title"] as? String, !title.isEmpty {
+                entry.title = title
+                entry.artist = json["artist"] as? String ?? ""
+                entry.isPlaying = json["isPlaying"] as? Bool ?? false
+                entry.style = json["style"] as? String ?? "transparentGlass"
+                entry.showArtist = json["showArtist"] as? Bool ?? true
             }
-            if let data = try? Data(contentsOf: container.appendingPathComponent("widget-desktop-screenshot.jpg")) {
-                entry.screenshotImage = UIImage(data: data)
-            }
+            // 降采样解码：原图/截图全尺寸解码容易超扩展内存被系统杀掉变灰占位
+            entry.coverImage = Self.thumbnail(
+                container.appendingPathComponent("widget-cover.jpg"), maxPixel: 400)
+            entry.screenshotImage = Self.thumbnail(
+                container.appendingPathComponent("widget-desktop-screenshot.jpg"), maxPixel: 800)
         }
         return entry
+    }
+}
+
+extension NowPlayingProvider {
+    static func thumbnail(_ url: URL, maxPixel: Int) -> UIImage? {
+        guard let source = CGImageSourceCreateWithURL(url as CFURL, nil) else { return nil }
+        let options: [CFString: Any] = [
+            kCGImageSourceCreateThumbnailFromImageAlways: true,
+            kCGImageSourceThumbnailMaxPixelSize: maxPixel,
+            kCGImageSourceCreateThumbnailWithTransform: true,
+        ]
+        guard let cg = CGImageSourceCreateThumbnailAtIndex(source, 0, options as CFDictionary)
+        else { return nil }
+        return UIImage(cgImage: cg)
     }
 }
 
