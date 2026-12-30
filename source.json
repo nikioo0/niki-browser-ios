@@ -3,7 +3,7 @@
   "identifier": "com.nikimusic.source",
   "subtitle": "只放 Niki Music 一款",
   "description": "Niki Music 专用 IPA 源，只放 Niki Music 一款。网易云 / QQ 音乐聚合播放，人声伴奏分离，液态玻璃小组件。",
-  "iconURL": "https://raw.githubusercontent.com/nikioo0/niki-browser-ios/ipa-source/icon.png",
+  "iconURL": "https://raw.githubusercontent.com/nikioo0/niki-browser-ios/ipa-source/Beans/Assets.xcassets/AppIcon.appiconset/AppIcon.png",
   "website": "https://github.com/nikioo0/niki-browser-ios/tree/ipa-source",
   "tintColor": "#F4A7C3",
   "featuredApps": [
@@ -16,7 +16,7 @@
       "developerName": "Niki",
       "subtitle": "人声伴奏分离 · 液态玻璃",
       "localizedDescription": "网易云 / QQ 音乐聚合播放。新增人声分离：整首后台分离人声/伴奏两轨，5档滑杆混音，模型打包进App装完直接用。桌面小组件唱片装饰版，点整块打开App，实时显示正在播放。",
-      "iconURL": "https://raw.githubusercontent.com/nikioo0/niki-browser-ios/ipa-source/icon.png",
+      "iconURL": "https://raw.githubusercontent.com/nikioo0/niki-browser-ios/ipa-source/Beans/Assets.xcassets/AppIcon.appiconset/AppIcon.png",
       "tintColor": "#F4A7C3",
       "category": "music",
       "versions": [
