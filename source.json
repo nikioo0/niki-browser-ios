@@ -1,0 +1,36 @@
+{
+  "name": "Niki Music",
+  "identifier": "com.nikimusic.source",
+  "subtitle": "只放 Niki Music 一款",
+  "description": "Niki Music 专用 IPA 源，只放 Niki Music 一款。网易云 / QQ 音乐聚合播放，人声伴奏分离，液态玻璃小组件。",
+  "iconURL": "https://raw.githubusercontent.com/nikioo0/niki-browser-ios/ipa-source/icon.png",
+  "website": "https://github.com/nikioo0/niki-browser-ios/tree/ipa-source",
+  "tintColor": "#F4A7C3",
+  "featuredApps": [
+    "app.amber5789.zucchini8592"
+  ],
+  "apps": [
+    {
+      "name": "Niki Music",
+      "bundleIdentifier": "app.amber5789.zucchini8592",
+      "developerName": "Niki",
+      "subtitle": "人声伴奏分离 · 液态玻璃",
+      "localizedDescription": "网易云 / QQ 音乐聚合播放。新增人声分离：整首后台分离人声/伴奏两轨，5档滑杆混音，模型打包进App装完直接用。桌面小组件唱片装饰版，点整块打开App，实时显示正在播放。",
+      "iconURL": "https://raw.githubusercontent.com/nikioo0/niki-browser-ios/ipa-source/icon.png",
+      "tintColor": "#F4A7C3",
+      "category": "music",
+      "versions": [
+        {
+          "version": "1.0.2.5",
+          "buildVersion": "41",
+          "date": "2026-12-30T15:24:59+08:00",
+          "localizedDescription": "模型打包与小组件修复：人声分离模型打包进App，装完直接用不用下载；修复首次下载分离模型慢；修复小组件不更新，播歌后实时显示歌名封面。",
+          "downloadURL": "https://github.com/nikioo0/niki-browser-ios/releases/download/niki-music-v1.0.2.5/NikiMusic.ipa",
+          "size": 22282240,
+          "minOSVersion": "17.0"
+        }
+      ]
+    }
+  ],
+  "news": []
+}
