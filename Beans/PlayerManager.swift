@@ -77,6 +77,9 @@ final class PlayerManager: NSObject, ObservableObject {
     @Published var playCounts: [String: Int] = [:]
 
     private var player: AVPlayer?
+    /// 当前歌原始播放地址（人声分离下载/恢复原曲用）
+    private(set) var originalPlaybackURL: URL?
+    private var isSeparatedPlayback = false
     private var timeObserver: Any?
     private var endObserver: NSObjectProtocol?
     private var failureObserver: NSObjectProtocol?
@@ -998,6 +1001,20 @@ final class PlayerManager: NSObject, ObservableObject {
         return true
     }
 
+    /// 分离混音完成：切到本地混音文件，保留进度
+    func switchToSeparatedPlayback(url: URL) {
+        guard currentSong != nil else { return }
+        isSeparatedPlayback = true
+        setupPlayer(url: url, resumeAt: progress)
+    }
+
+    /// 滑杆回正常档：恢复原曲地址，保留进度
+    func restoreOriginalPlayback() {
+        guard isSeparatedPlayback, let url = originalPlaybackURL else { return }
+        isSeparatedPlayback = false
+        setupPlayer(url: url, resumeAt: progress)
+    }
+
     private func setupPlayer(
         url: URL,
         thirdPartyVIPNotice: ThirdPartyVIPNotice? = nil,
@@ -1008,6 +1025,17 @@ final class PlayerManager: NSObject, ObservableObject {
         attemptedQQOfficialBRs: [String] = []
     ) {
         guard ensurePlaybackAllowed(), let loadedSong = currentSong else { return }
+        if !url.isFileURL {
+            let songChanged = originalPlaybackURL == nil || !isSeparatedPlayback
+            originalPlaybackURL = url
+            if isSeparatedPlayback {
+                isSeparatedPlayback = false
+                BeansEqualizer.shared.setSeparationActive(false)
+            }
+            if songChanged, BeansEqualizer.shared.vocalBalance != 0 {
+                DispatchQueue.main.async { VocalSeparationManager.shared.songChanged() }
+            }
+        }
         if isThirdParty {
             let quality = thirdPartyQuality ?? ThirdPartyAudioQuality.current
             activeThirdPartyQuality = quality

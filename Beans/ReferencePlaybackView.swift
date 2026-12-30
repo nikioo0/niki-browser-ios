@@ -342,11 +342,7 @@ struct ReferencePlaybackView: View {
 
     private func playbackControls(bottomInset: CGFloat) -> some View {
         VStack(spacing: 15) {
-            HStack(spacing: 10) {
-                Text("伴奏").font(.system(size: 12, weight: .medium)).foregroundStyle(primaryColor.opacity(0.75))
-                Slider(value: Binding(get: { equalizer.vocalBalance }, set: { equalizer.setVocalBalance($0) }), in: -1...1, step: 0.01)
-                Text("人声").font(.system(size: 12, weight: .medium)).foregroundStyle(primaryColor.opacity(0.75))
-            }
+            VocalBalanceSlider(labelColor: primaryColor)
             .frame(maxWidth: 420)
             ReferenceScrubber()
                 .modifier(AppleMusicLayoutTransform(entry: layoutEntry(.progress)))

@@ -81,6 +81,7 @@ final class BeansEqualizer: ObservableObject {
     private let configurationLock = NSLock()
     private var processingEnabled = false
     private var processingVocalBalance: Float = 0
+    private var separationActive = false
     private var processingGains: [Double] = Array(repeating: 0, count: 10)
     private var processingPreampLinear: Float = 1
     private var processingFormatIsFloat32 = false
@@ -123,7 +124,7 @@ final class BeansEqualizer: ObservableObject {
         selectedCustomPresetName = defaults.string(forKey: Self.customPresetNameKey)
         preampGain = Self.normalizedGain((defaults.object(forKey: Self.preampKey) as? NSNumber)?.doubleValue ?? 0)
         customPresets = normalizedCustomPresets
-        vocalBalance = min(max((defaults.object(forKey: Self.vocalBalanceKey) as? NSNumber)?.doubleValue ?? 0, -1), 1)
+        vocalBalance = (min(max((defaults.object(forKey: Self.vocalBalanceKey) as? NSNumber)?.doubleValue ?? 0, -1), 1) * 2).rounded() / 2
         processingVocalBalance = Float(vocalBalance)
         processingEnabled = isEnabled
         processingGains = normalizedGains
@@ -143,12 +144,21 @@ final class BeansEqualizer: ObservableObject {
 
     var needsProcessing: Bool { isEnabled || abs(vocalBalance) > 0.001 }
 
+    /// 分离音轨生效时关掉 mid-side 简单算法，避免二次处理发糊
+    func setSeparationActive(_ active: Bool) {
+        configurationLock.lock(); separationActive = active; configurationLock.unlock()
+        notifySettingsChanged()
+    }
+
+    /// 5 档：纯伴奏 -1 / 伴奏+ -0.5 / 正常 0 / 人声+ 0.5 / 纯人声 1
     func setVocalBalance(_ value: Double) {
-        let v = min(max(value, -1), 1)
+        let v = (min(max(value, -1), 1) * 2).rounded() / 2
+        guard v != vocalBalance else { return }
         vocalBalance = v
         configurationLock.lock(); processingVocalBalance = Float(v); configurationLock.unlock()
         defaults.set(v, forKey: Self.vocalBalanceKey)
         notifySettingsChanged()
+        VocalSeparationManager.shared.apply(level: v)
     }
 
     func setBandGain(at index: Int, to gain: Double) {
@@ -256,7 +266,7 @@ final class BeansEqualizer: ObservableObject {
     /// the whole app lifetime, so the tap's unretained callback context is stable.
     func makeAudioMix(for track: AVAssetTrack) -> AVAudioMix? {
         configurationLock.lock()
-        let shouldProcess = processingEnabled || abs(processingVocalBalance) > 0.001
+        let shouldProcess = processingEnabled || (abs(processingVocalBalance) > 0.001 && !separationActive)
         configurationLock.unlock()
         guard shouldProcess else { return nil }
 
@@ -364,8 +374,8 @@ final class BeansEqualizer: ObservableObject {
         guard frameCount > 0 else { return }
         configurationLock.lock()
         defer { configurationLock.unlock() }
-        guard processingEnabled || abs(processingVocalBalance) > 0.001, processingFormatIsFloat32 else { return }
-        if abs(processingVocalBalance) > 0.001 { applyVocalBalance(bufferList: bufferList, frameCount: frameCount) }
+        guard processingEnabled || (abs(processingVocalBalance) > 0.001 && !separationActive), processingFormatIsFloat32 else { return }
+        if abs(processingVocalBalance) > 0.001 && !separationActive { applyVocalBalance(bufferList: bufferList, frameCount: frameCount) }
         guard processingEnabled else { return }
 
         let buffers = UnsafeMutableAudioBufferListPointer(bufferList)

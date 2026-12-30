@@ -19,6 +19,7 @@ struct ProfileView: View {
     @AppStorage("beans.pauseHomeRendering") private var homeRenderingPaused = false
 
     @State private var showHistory = false
+    @State private var showChangelog = false
 
     /// 统一账号登录面板（网易云 + QQ 音乐整合）
     @State private var showAccountHub = false
@@ -205,6 +206,9 @@ struct ProfileView: View {
             Button("知道了", role: .cancel) {}
         } message: {
             Text("请使用微信扫描上方二维码完成赞助。")
+        }
+        .sheet(isPresented: $showChangelog) {
+            ChangelogListView()
         }
         .sheet(isPresented: $showHistory) {
             HistoryView()
@@ -608,6 +612,17 @@ struct ProfileView: View {
             ) {
                 homeRenderingPaused = true
                 settingsMode = .general
+            }
+            Rectangle()
+                .fill(Color.beansLabel.opacity(0.08))
+                .frame(height: 1)
+                .padding(.leading, 54)
+            settingsEntryRow(
+                icon: "clock.arrow.circlepath",
+                title: "更新日志",
+                subtitle: "v\(ChangelogStore.currentVersion)"
+            ) {
+                showChangelog = true
             }
         }
         .background {
@@ -1451,10 +1466,8 @@ struct SettingsView: View {
                 }
                 Spacer()
             }
-            Picker("小组件样式", selection: $widgetLayout) {
-                Text("唱片装饰版（无按钮，透明液态玻璃）").tag("decorVinyl")
-                Text("切歌控制版（上一首/播放/下一首/爱心）").tag("controls")
-            }
+            Text("唱片装饰版：只显示正在播放，点整块打开 App")
+                .font(BeansFont.appFont(12)).foregroundStyle(Color.beansLabel)
             Picker("背景样式", selection: $widgetStyle) {
                 Text("透明液态玻璃（桌面截图对位）").tag("transparentGlass")
                 Text("毛玻璃封面").tag("blurredCover")
@@ -1492,9 +1505,6 @@ struct SettingsView: View {
                     Slider(value: $widgetShotScale, in: 0.8...1.25, step: 0.01)
                 }
             }
-            Toggle("显示上一首 / 下一首", isOn: $widgetShowSkip)
-            Toggle("显示播放 / 暂停", isOn: $widgetShowPlay)
-            Toggle("显示爱心", isOn: $widgetShowLike)
             Toggle("显示歌手名", isOn: $widgetShowArtist)
             Button("立即刷新小组件") { WidgetBridge.shared.forceRefresh(); BeansHaptics.success() }
                 .font(BeansFont.appFont(13, .semibold)).foregroundStyle(Color.beansAmber)
@@ -1541,7 +1551,6 @@ struct SettingsView: View {
                             playbackSection
                             widgetSettingsSection
                             equalizerSection
-                            changelogSection
                             backupSection
                         }
                         footerNote

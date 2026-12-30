@@ -43,10 +43,12 @@ workflows:
             cp /tmp/AppIcon-1024.png Beans/Assets.xcassets/OnboardingLogo.imageset/icon.png
             test -s Beans/Assets.xcassets/OnboardingLogo.imageset/icon.png
           fi
-          # 启动图也换成 App 图标
+          # 启动图：小图标居中浅粉底，不铺满突脸（欢迎动画接在后面）
           if [ -d Beans/Assets.xcassets/LaunchBackground.imageset ]; then
-            cp /tmp/AppIcon-1024.png Beans/Assets.xcassets/LaunchBackground.imageset/launch-light.png
-            cp /tmp/AppIcon-1024.png Beans/Assets.xcassets/LaunchBackground.imageset/launch-dark.png
+            sips -z 360 360 /tmp/AppIcon-1024.png --out /tmp/launch-icon.png
+            sips --padToHeightWidth 2796 1290 --padColor FAF5F7 /tmp/launch-icon.png --out Beans/Assets.xcassets/LaunchBackground.imageset/launch-light.png
+            cp Beans/Assets.xcassets/LaunchBackground.imageset/launch-light.png Beans/Assets.xcassets/LaunchBackground.imageset/launch-dark.png
+            test -s Beans/Assets.xcassets/LaunchBackground.imageset/launch-light.png
           fi
           for spec in "20@2x 40" "20@3x 60" "29@2x 58" "29@3x 87" "40@2x 80" "40@3x 120" "60@2x 120" "60@3x 180"; do
             set -- $spec
